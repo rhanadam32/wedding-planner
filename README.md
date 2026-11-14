@@ -42,7 +42,9 @@ Aplikasi web modern untuk perencanaan pernikahan dan manajemen *cash flow* secar
 - **Routing**: [Vue Router 4](https://router.vuejs.org/)
 - **HTTP Client**: [Axios](https://axios-http.com/)
 - **State/Storage**: [js-cookie](https://github.com/js-cookie/js-cookie)
-- **Backend & Database**: [Google Apps Script](https://developers.google.com/apps-script) & [Google Sheets](https://www.google.com/sheets/about/)
+- **Backend & Database**: 
+  - **Golang** (Go 1.22+) & **Supabase PostgreSQL** *(Baru, performa tinggi & siap production)*
+  - **Google Apps Script** & **Google Sheets** *(Serverless spreadsheet)*
 
 ---
 
