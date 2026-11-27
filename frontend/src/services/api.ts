@@ -32,8 +32,18 @@ export interface User {
     username: string;
 }
 
+/** Parameter payload untuk proses autentikasi login pengguna */
+export interface LoginCredentials {
+    username: string;
+    /** Password terenkripsi hash MD5 (32 karakter hex) */
+    password: string;
+}
+
 export const authService = {
-    async login(credentials: { username: string; password: string }) {
+    /**
+     * Mengirimkan kredensial login (username & password MD5) ke backend.
+     */
+    async login(credentials: LoginCredentials) {
         const response = await Api.post('', JSON.stringify({
             action: 'login',
             username: credentials.username,

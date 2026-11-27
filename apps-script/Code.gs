@@ -611,8 +611,13 @@ function handleLogin(body, ss) {
     const inputUsername = (body.username || '').toString().trim();
     const inputPassword = (body.password || '').toString().trim();
 
-    if (user.username && user.username.toString().trim() === inputUsername &&
-        user.password && user.password.toString().trim() === inputPassword) {
+    const storedPassword = (user.password || '').toString().trim();
+    const isPasswordMatched = (
+      storedPassword.toLowerCase() === inputPassword.toLowerCase() ||
+      storedPassword === inputPassword
+    );
+
+    if (user.username && user.username.toString().trim().toLowerCase() === inputUsername.toLowerCase() && isPasswordMatched) {
 
       // Cari id_user dari header 'id_user' atau 'id' atau fallback ke username
       let idUser = '';

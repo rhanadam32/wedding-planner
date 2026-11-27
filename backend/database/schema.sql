@@ -8,10 +8,11 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
 -- 1. TABEL USERS (Sesuai Sheet Users)
 -- Kolom: id_user, username, password, name, role
+-- Catatan Keamanan: Kolom password menyimpan hash MD5 (32 karakter heksadesimal)
 CREATE TABLE IF NOT EXISTS users (
     id_user BIGSERIAL PRIMARY KEY,
     username VARCHAR(100) UNIQUE NOT NULL,
-    password VARCHAR(255) NOT NULL,
+    password VARCHAR(32) NOT NULL, -- Menyimpan hash MD5 (32 karakter hex)
     name VARCHAR(255) NOT NULL,
     role VARCHAR(50) DEFAULT 'admin',
     created_at TIMESTAMPTZ DEFAULT NOW(),

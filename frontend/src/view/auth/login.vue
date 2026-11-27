@@ -1,37 +1,49 @@
 <script setup lang='ts'>
-import { ref } from 'vue';
+import { ref, computed } from 'vue';
 import { useRouter } from 'vue-router';
 import { authService } from '../../services/api';
+import { hashMD5 } from '../../utils/md5';
 
 const router = useRouter();
+
+// State form login
 const username = ref('');
 const password = ref('');
 const loading = ref(false);
 const errorMessage = ref('');
 
+// Computed helper untuk validasi form sebelum dikirim
+const isFormIncomplete = computed(() => !username.value.trim() || !password.value.trim());
+
+/**
+ * Menangani pengiriman form login dengan password yang di-hash MD5.
+ */
 const handleLogin = async () => {
-    if (!username.value || !password.value){
-        errorMessage.value = 'Username dan Password Wajib diisi!!!';
-        return
+    if (isFormIncomplete.value) {
+        errorMessage.value = 'Username dan Password wajib diisi!';
+        return;
     }
 
     loading.value = true;
     errorMessage.value = '';
 
     try {
+        // Hash password menggunakan algoritma MD5 sebelum transmisi jaringan
+        const hashedPassword = hashMD5(password.value.trim());
+
         const result = await authService.login({
-            username: username.value,
-            password: password.value,
+            username: username.value.trim(),
+            password: hashedPassword,
         });
 
-        if (result.status === 'success'){
+        if (result.status === 'success') {
             router.push('/dashboard');
         } else {
-            errorMessage.value = result.message || 'Login gagal';
+            errorMessage.value = result.message || 'Login gagal, periksa kembali username dan password Anda.';
         }
-    } catch(error){
-        errorMessage.value = 'terjadi kesalahan pada server/koneksi';
-        console.error(error);
+    } catch (error) {
+        errorMessage.value = 'Terjadi kesalahan pada server atau koneksi jaringan.';
+        console.error('[AUTH_LOGIN_ERROR] Gagal melakukan autentikasi:', error);
     } finally {
         loading.value = false;
     }

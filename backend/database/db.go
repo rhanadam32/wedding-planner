@@ -43,12 +43,13 @@ func AutoMigrate(db *sql.DB) error {
 		`CREATE TABLE IF NOT EXISTS users (
 			id_user BIGSERIAL PRIMARY KEY,
 			username VARCHAR(100) UNIQUE NOT NULL,
-			password VARCHAR(255) NOT NULL,
+			password VARCHAR(32) NOT NULL,
 			name VARCHAR(255) NOT NULL,
 			role VARCHAR(50) DEFAULT 'admin',
 			created_at TIMESTAMPTZ DEFAULT NOW(),
 			updated_at TIMESTAMPTZ DEFAULT NOW()
 		);`,
+		`ALTER TABLE users ALTER COLUMN password TYPE VARCHAR(32);`,
 		`CREATE TABLE IF NOT EXISTS pengantin (
 			id BIGSERIAL PRIMARY KEY,
 			id_user BIGINT UNIQUE REFERENCES users(id_user) ON DELETE CASCADE,

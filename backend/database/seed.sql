@@ -3,11 +3,14 @@
 -- Diimpor langsung sesuai data di gsheet/database.ods
 -- ========================================================
 
--- 1. Insert Data Users
+-- 1. Insert Data Users (Password menggunakan Hash MD5)
+-- Akun bawaan:
+-- - username: 'admin' | plain: 'admin123' -> MD5: '0192023a7bbd73250516f069df18b500'
+-- - username: 'user'  | plain: 'user123'  -> MD5: '6ad14ba9986e3615423dfca256d04e3f'
 INSERT INTO users (id_user, username, password, name, role)
 VALUES
-    (1, 'admin', 'admin123', 'Ummi Hasanah', 'admin'),
-    (2, 'user', 'user123', 'Raihan', 'admin')
+    (1, 'admin', '0192023a7bbd73250516f069df18b500', 'Ummi Hasanah', 'admin'),
+    (2, 'user', '6ad14ba9986e3615423dfca256d04e3f', 'Raihan', 'admin')
 ON CONFLICT (id_user) DO UPDATE 
 SET username = EXCLUDED.username,
     password = EXCLUDED.password,
