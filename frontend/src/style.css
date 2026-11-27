@@ -1,34 +1,53 @@
-:root {
-  font-family: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
-  line-height: 1.5;
-  font-weight: 400;
+/* ==========================================================================
+   💜 VIOLET THEME DESIGN SYSTEM (Wedding Planner)
+   Berdasarkan standar skill/humanize_codebase_guide.md:
+   - Self-documenting tokens: variabel CSS deskriptif dan terstruktur
+   - Harmonisasi warna violet modern & elegan untuk UI pernikahan
+   - Konsistensi Bootstrap 5 variable injection & utility class overrides
+   ========================================================================== */
 
-  color-scheme: light dark;
-  color: rgba(255, 255, 255, 0.87);
-  background-color: #242424;
+:root,
+[data-bs-theme="light"] {
+  /* ── 1. Violet Design Tokens ── */
+  --violet-50:  #fbf9ff; /* Ultra light canvas / card backdrop */
+  --violet-100: #f3effe; /* Subtle container & hover tint */
+  --violet-200: #ede5fd; /* Soft border & pill badge highlight */
+  --violet-300: #ddd0fc; /* Muted element border */
+  --violet-400: #c4b5fd; /* Soft interactive outline */
+  --violet-500: #a78bfa; /* Focus ring & lighter accent */
+  --violet-600: #8b5cf6; /* Vibrant violet highlight */
+  --violet-700: #7c3aed; /* Primary Brand Violet */
+  --violet-800: #6d28d9; /* Interactive Hover State */
+  --violet-900: #5b21b6; /* Active & Pressed State */
+  --violet-950: #4c1d95; /* Deep Contrast Text / Headings */
 
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+  /* ── 2. Bootstrap 5 Core Overrides ── */
+  --bs-primary: #7c3aed;
+  --bs-primary-rgb: 124, 58, 237;
+  --bs-primary-text-emphasis: #5b21b6;
+  --bs-primary-bg-subtle: #f3effe;
+  --bs-primary-border-subtle: #ddd0fc;
+
+  --bs-link-color: #7c3aed;
+  --bs-link-color-rgb: 124, 58, 237;
+  --bs-link-hover-color: #6d28d9;
+  --bs-link-hover-color-rgb: 109, 40, 217;
+
+  --bs-focus-ring-color: rgba(124, 58, 237, 0.25);
+  --bs-body-bg: #f8f7fc;
+  --bs-body-color: #212529;
 }
 
-a {
-  font-weight: 500;
-  color: #646cff;
-  text-decoration: inherit;
-}
-
-a:hover {
-  color: #535bf2;
-}
-
+/* ── 3. Base Body & Root Typography ── */
 body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
-  background-color: #f8f9fa;
-  font-family: 'Quicksand', sans-serif;
+  background-color: var(--bs-body-bg);
+  font-family: 'Quicksand', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  color: var(--bs-body-color);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 #app {
@@ -40,5 +59,141 @@ body {
 }
 
 a {
+  color: var(--bs-link-color);
   text-decoration: none;
+  transition: color 0.15s ease-in-out;
+}
+
+a:hover {
+  color: var(--bs-link-hover-color);
+}
+
+/* ── 4. Buttons (Primary & Outline Violet) ── */
+.btn-primary {
+  --bs-btn-bg: #7c3aed;
+  --bs-btn-border-color: #7c3aed;
+  --bs-btn-hover-bg: #6d28d9;
+  --bs-btn-hover-border-color: #6d28d9;
+  --bs-btn-active-bg: #5b21b6;
+  --bs-btn-active-border-color: #5b21b6;
+  --bs-btn-disabled-bg: #a78bfa;
+  --bs-btn-disabled-border-color: #a78bfa;
+  --bs-btn-focus-shadow-rgb: 124, 58, 237;
+  background-color: #7c3aed !important;
+  border-color: #7c3aed !important;
+  color: #ffffff !important;
+  transition: all 0.2s ease-in-out;
+}
+
+.btn-primary:hover,
+.btn-primary:focus {
+  background-color: #6d28d9 !important;
+  border-color: #6d28d9 !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px rgba(124, 58, 237, 0.25);
+}
+
+.btn-primary:active {
+  background-color: #5b21b6 !important;
+  border-color: #5b21b6 !important;
+  color: #ffffff !important;
+  transform: translateY(1px);
+}
+
+.btn-outline-primary {
+  --bs-btn-color: #7c3aed;
+  --bs-btn-border-color: #7c3aed;
+  --bs-btn-hover-bg: #7c3aed;
+  --bs-btn-hover-border-color: #7c3aed;
+  --bs-btn-active-bg: #6d28d9;
+  --bs-btn-active-border-color: #6d28d9;
+  --bs-btn-focus-shadow-rgb: 124, 58, 237;
+  color: #7c3aed !important;
+  border-color: #7c3aed !important;
+  background-color: transparent;
+  transition: all 0.2s ease-in-out;
+}
+
+.btn-outline-primary:hover,
+.btn-outline-primary:focus {
+  background-color: #7c3aed !important;
+  border-color: #7c3aed !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px rgba(124, 58, 237, 0.2);
+}
+
+.btn-outline-primary:active {
+  background-color: #6d28d9 !important;
+  border-color: #6d28d9 !important;
+  color: #ffffff !important;
+}
+
+/* ── 5. Form Elements (Inputs, Selects, Radios, Checkboxes) ── */
+.form-control:focus,
+.form-select:focus {
+  border-color: #a78bfa !important;
+  box-shadow: 0 0 0 0.25rem rgba(124, 58, 237, 0.18) !important;
+}
+
+.form-check-input:checked {
+  background-color: #7c3aed !important;
+  border-color: #7c3aed !important;
+}
+
+.form-check-input:focus {
+  border-color: #a78bfa !important;
+  box-shadow: 0 0 0 0.25rem rgba(124, 58, 237, 0.2) !important;
+}
+
+/* ── 6. Utility Overrides (Text, Background, Borders, Spinners) ── */
+.text-primary {
+  color: #7c3aed !important;
+}
+
+.bg-primary {
+  background-color: #7c3aed !important;
+  color: #ffffff !important;
+}
+
+.bg-primary-subtle {
+  background-color: #f3effe !important;
+  color: #6d28d9 !important;
+}
+
+.border-primary {
+  border-color: #7c3aed !important;
+}
+
+.border-primary-subtle {
+  border-color: #ddd0fc !important;
+}
+
+.spinner-border.text-primary {
+  color: #7c3aed !important;
+}
+
+.progress-bar.bg-primary {
+  background-color: #7c3aed !important;
+}
+
+.badge.bg-primary-subtle {
+  background-color: #f3effe !important;
+  color: #6d28d9 !important;
+  border: 1px solid #ede5fd;
+}
+
+/* ── 7. Unified Monochromatic Logo Utility ── */
+.brand-logo-icon {
+  color: #7c3aed !important;
+}
+
+.brand-logo-text {
+  color: #7c3aed !important;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+/* ── 8. Table Hover Violet Touch ── */
+.table-hover > tbody > tr:hover > * {
+  --bs-table-hover-bg: #f8f6fe;
 }

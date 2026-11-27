@@ -185,7 +185,7 @@ onMounted(() => {
     <div class="d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-3 mb-4 pb-2 border-bottom">
       <div>
         <h4 class="fw-bold mb-1 text-dark">
-          <i class="bi bi-wallet2 text-warning me-2"></i>Tabungan
+          <i class="bi bi-wallet2 text-primary me-2"></i>Tabungan
         </h4>
         <p class="text-muted small mb-0">Catatan Transaksi Pemasukan dan Pengeluaran</p>
       </div>
@@ -371,7 +371,7 @@ onMounted(() => {
       <div class="modal-dialog-custom bg-white rounded-4 shadow-lg p-3 p-sm-4 w-100 mx-3" style="max-width: 500px;">
         <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
           <div class="d-flex align-items-center gap-2">
-            <div class="bg-warning-subtle text-warning p-2 rounded-circle d-flex align-items-center justify-content-center" style="width: 38px; height: 38px;">
+            <div class="bg-primary-subtle text-primary p-2 rounded-circle d-flex align-items-center justify-content-center" style="width: 38px; height: 38px;">
               <i class="bi bi-wallet2 fs-5"></i>
             </div>
             <div>
@@ -647,8 +647,8 @@ onMounted(() => {
 }
 
 .trx-btn-edit {
-  color: var(--bs-primary, #0d6efd);
-  border-color: #cfe2ff;
+  color: var(--bs-primary, #7c3aed);
+  border-color: var(--bs-primary-border-subtle, #ddd0fc);
 }
 
 .trx-btn-delete {

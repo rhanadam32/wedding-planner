@@ -40,8 +40,8 @@ const user = computed(() => {
 
     <!-- SISI KANAN: Countdown & Logout -->
     <div class="d-flex align-items-center gap-2 gap-md-3">
-      <!-- Badge Countdown H-Minus Dinamis -->
-      <div class="badge bg-danger-subtle text-danger py-2 px-2 px-md-3 rounded-pill d-flex align-items-center gap-1 fw-semibold">
+      <!-- Badge Countdown H-Minus Dinamis (Nuansa Violet) -->
+      <div class="badge bg-primary-subtle text-primary py-2 px-2 px-md-3 rounded-pill d-flex align-items-center gap-1 fw-semibold">
         <i class="bi bi-hourglass-split"></i>
         <template v-if="props.sisaHari !== undefined && props.sisaHari !== null">
           <span class="d-none d-sm-inline">
@@ -80,7 +80,9 @@ const user = computed(() => {
 }
 
 .hamburger-btn:hover, .hamburger-btn:active {
-  background-color: #e9ecef;
+  background-color: #f3effe;
+  color: #7c3aed;
+  border-color: #ddd0fc !important;
   transform: scale(1.05);
 }
 </style>

@@ -183,7 +183,7 @@ const handleLogout = () => {
 
   .main-content :deep(.dash-content .card) {
     border-radius: 1rem !important;
-    border: 1px solid #edf2f7 !important;
+    border: 1px solid #ede5fd !important;
     padding: 1rem !important;
   }
 

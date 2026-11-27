@@ -24,11 +24,11 @@ const menus = [
     >
         <!-- Header / Logo Brand & Tombol Tutup Mobile -->
         <div class="p-3 border-bottom d-flex align-items-center justify-content-between">
+            <!-- Logo Brand (1 Warna Violet Monokromatik) -->
             <div class="d-flex align-items-center gap-2">
-                <i class="bi bi-heart-fill text-danger fs-5"></i>
+                <i class="bi bi-heart-fill text-primary fs-5"></i>
                 <div>
                     <h5 class="fw-bold text-primary mb-0 lh-1">Wedding Planner</h5>
-                    
                 </div>
             </div>
             <!-- Tombol Tutup (Hanya di layar HP / Tablet < 992px) -->
@@ -72,8 +72,8 @@ const menus = [
 }
 
 .hover-nav:hover {
-    background-color: #f8f9fa !important;
-    color: #0d6efd !important;
+    background-color: #f3effe !important;
+    color: #7c3aed !important;
     transform: translateX(3px);
 }
 

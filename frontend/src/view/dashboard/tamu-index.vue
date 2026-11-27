@@ -154,7 +154,7 @@ onMounted(() => {
     <div class="d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-3 mb-4 pb-2 border-bottom">
       <div>
         <h4 class="fw-bold mb-1 text-dark">
-          <i class="bi bi-people-fill text-info me-2"></i>Daftar Tamu Undangan
+          <i class="bi bi-people-fill text-primary me-2"></i>Daftar Tamu Undangan
         </h4>
         <p class="text-muted small mb-0">
           Kelola daftar tamu keluarga, sahabat, dan status kehadiran khusus akun
@@ -313,7 +313,7 @@ onMounted(() => {
         <!-- Modal Header -->
         <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
           <div class="d-flex align-items-center gap-2">
-            <div class="bg-info-subtle text-info p-2 rounded-circle d-flex align-items-center justify-content-center" style="width: 38px; height: 38px;">
+            <div class="bg-primary-subtle text-primary p-2 rounded-circle d-flex align-items-center justify-content-center" style="width: 38px; height: 38px;">
               <i class="bi bi-people-fill fs-5"></i>
             </div>
             <div>

@@ -97,7 +97,7 @@ onMounted(() => {
   <div class="card border-0 rounded-4 shadow-sm p-3 p-sm-4 bg-white account-card">
     <div class="mb-4 pb-2 border-bottom">
       <h4 class="fw-bold mb-1 text-dark">
-        <i class="bi bi-hearts text-danger me-2"></i>Data Pernikahan
+        <i class="bi bi-hearts text-primary me-2"></i>Data Pernikahan
       </h4>
       <p class="text-muted small mb-0">Isi informasi calon pengantin, tanggal, dan lokasi acara pernikahan</p>
     </div>
@@ -139,7 +139,7 @@ onMounted(() => {
       </div>
       <div class="col-12 col-md-6">
         <label class="form-label small fw-semibold">
-          <i class="bi bi-person-fill text-danger me-1"></i>Nama Calon Pengantin Wanita
+          <i class="bi bi-person-fill text-primary me-1"></i>Nama Calon Pengantin Wanita
           <span class="text-danger">*</span>
         </label>
         <input
@@ -151,13 +151,13 @@ onMounted(() => {
       </div>
       <div class="col-12 col-md-6">
         <label class="form-label small fw-semibold">
-          <i class="bi bi-calendar-heart me-1 text-warning"></i>Tanggal Pernikahan
+          <i class="bi bi-calendar-heart me-1 text-primary"></i>Tanggal Pernikahan
         </label>
         <input type="date" class="form-control" v-model="profil.tanggal_pernikahan" />
       </div>
       <div class="col-12 col-md-6">
         <label class="form-label small fw-semibold">
-          <i class="bi bi-geo-alt-fill me-1 text-success"></i>Lokasi / Kota Acara
+          <i class="bi bi-geo-alt-fill me-1 text-primary"></i>Lokasi / Kota Acara
         </label>
         <input
           type="text"

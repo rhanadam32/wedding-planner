@@ -41,9 +41,10 @@ const handleLogin = async () => {
 <template>
   <div class="min-vh-100 w-100 d-flex align-items-center justify-content-center p-3 p-sm-4 login-wrapper">
     <div class="card border-0 rounded-4 shadow-sm login-card" style="width: 100%; max-width: 420px; overflow: hidden;">
+      <!-- Header Logo (1 Warna Violet Monokromatik) -->
       <div class="card-header bg-white border-bottom py-3 px-4">
         <h5 class="fw-bold text-primary mb-0 d-flex align-items-center gap-2">
-          <i class="bi bi-heart-fill text-danger fs-6"></i>
+          <i class="bi bi-heart-fill text-primary fs-5"></i>
           <span>Wedding Planner</span>
         </h5>
       </div>
@@ -78,7 +79,7 @@ const handleLogin = async () => {
             >
             <label for="floatingPassword">Password</label>
           </div>
-          <button type="submit" class="btn btn-primary rounded-4 w-100 py-2 fw-semibold" :disabled="loading">
+          <button type="submit" class="btn btn-primary rounded-4 w-100 py-2 fw-semibold shadow-sm" :disabled="loading">
             <span v-if="loading" class="spinner-border spinner-border-sm me-2"></span>
             {{ loading ? 'Memproses...' : 'Login' }}
           </button>
@@ -87,3 +88,14 @@ const handleLogin = async () => {
     </div>
   </div>
 </template>
+
+<style scoped>
+.login-wrapper {
+  background: linear-gradient(135deg, #fbf9ff 0%, #ede5fd 50%, #f3effe 100%);
+}
+
+.login-card {
+  box-shadow: 0 10px 30px rgba(124, 58, 237, 0.08) !important;
+  border: 1px solid #ede5fd !important;
+}
+</style>

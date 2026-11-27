@@ -334,14 +334,15 @@ onMounted(async () => {
     <div class="card border-0 rounded-4 shadow-sm p-3 p-sm-4 bg-white">
       <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3">
         <div class="flex-grow-1">
-          <span class="badge bg-danger-subtle text-danger px-3 py-1 rounded-pill mb-2 fw-semibold">
+          <!-- Badge Rencana Mandiri (Nuansa Violet) -->
+          <span class="badge bg-primary-subtle text-primary px-3 py-1 rounded-pill mb-2 fw-semibold">
             <i class="bi bi-heart-fill me-1"></i> Rencana Pernikahan Mandiri
           </span>
           <h3 class="fw-bold text-dark mb-1 text-break">{{ namaPassangan }}</h3>
           <p class="text-muted mb-0 d-flex flex-wrap gap-2 gap-sm-3 small mt-2">
             <span><i class="bi bi-calendar-event me-1 text-primary"></i>{{ tanggalPernikahan }}</span>
-            <span><i class="bi bi-geo-alt me-1 text-danger"></i>{{ lokasiPernikahan }}</span>
-            <span><i class="bi bi-person me-1 text-success"></i>Akun: {{ user.name }} <span v-if="user.id_user" class="badge bg-light text-muted border ms-1">ID: {{ user.id_user }}</span></span>
+            <span><i class="bi bi-geo-alt me-1 text-primary"></i>{{ lokasiPernikahan }}</span>
+            <span><i class="bi bi-person me-1 text-primary"></i>Akun: {{ user.name }} <span v-if="user.id_user" class="badge bg-light text-muted border ms-1">ID: {{ user.id_user }}</span></span>
           </p>
         </div>
 
@@ -351,7 +352,7 @@ onMounted(async () => {
           <template v-else>
             <span
               class="display-6 fw-bold lh-1 d-block"
-              :class="sisaHari > 0 ? 'text-danger' : sisaHari === 0 ? 'text-success' : 'text-secondary'"
+              :class="sisaHari > 0 ? 'text-primary' : sisaHari === 0 ? 'text-success' : 'text-secondary'"
             >
               {{ sisaHariLabel }}
             </span>
@@ -388,7 +389,7 @@ onMounted(async () => {
           <div class="d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-2 mb-3 pb-2 border-bottom">
             <div>
               <h5 class="fw-bold mb-0 text-dark">
-                <i class="bi bi-check2-square text-success me-2"></i>Checklist Persiapan
+                <i class="bi bi-check2-square text-primary me-2"></i>Checklist Persiapan
               </h5>
               <small class="text-muted">{{ progresSubtext }}</small>
             </div>
@@ -434,15 +435,15 @@ onMounted(async () => {
             </div>
           </div>
 
-          <!-- Progress Bar -->
+          <!-- Progress Bar (Nuansa Violet) -->
           <div v-if="!isLoadingRencana && jumlahRencana > 0" class="mt-3 pt-2 border-top">
             <div class="d-flex justify-content-between small text-muted mb-1">
               <span>Progress</span>
-              <span class="fw-semibold text-success">{{ progresRencana }}</span>
+              <span class="fw-semibold text-primary">{{ progresRencana }}</span>
             </div>
-            <div class="progress" style="height: 8px; border-radius: 4px;">
+            <div class="progress" style="height: 8px; border-radius: 4px; background-color: #ede5fd;">
               <div
-                class="progress-bar bg-success"
+                class="progress-bar bg-primary"
                 role="progressbar"
                 :style="{ width: progresRencana }"
                 :aria-valuenow="jumlahSelesai"
@@ -459,11 +460,11 @@ onMounted(async () => {
           <div class="d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-2 mb-3 pb-2 border-bottom">
             <div>
               <h5 class="fw-bold mb-0 text-dark">
-                <i class="bi bi-receipt text-warning me-2"></i>Transaksi Terakhir
+                <i class="bi bi-receipt text-primary me-2"></i>Transaksi Terakhir
               </h5>
               <small class="text-muted">{{ isLoadingTransaksi ? 'Memuat...' : `${jumlahTransaksi} transaksi total` }}</small>
             </div>
-            <router-link to="/dashboard/transaksi" class="btn btn-sm btn-outline-warning rounded-pill px-3 fw-semibold shadow-sm align-self-start align-self-sm-center">
+            <router-link to="/dashboard/transaksi" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold shadow-sm align-self-start align-self-sm-center">
               Lihat Semua
             </router-link>
           </div>
