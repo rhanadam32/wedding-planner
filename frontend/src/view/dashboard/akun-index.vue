@@ -35,7 +35,6 @@ const loadProfil = async () => {
         Lokasi: data.Lokasi || (data as any).lokasi || ''
       };
     } else {
-      // Belum ada data untuk id_user ini
       profil.value = {
         id: '',
         id_user: currentIdUser ? String(currentIdUser) : '',
@@ -94,43 +93,46 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="card border-0 rounded-4 shadow-sm p-3 p-sm-4 bg-white account-card">
-    <div class="mb-4 pb-2 border-bottom">
-      <h4 class="fw-bold mb-1 text-dark">
-        <i class="bi bi-hearts text-primary me-2"></i>Data Pernikahan
-      </h4>
-      <p class="text-muted small mb-0">Isi informasi calon pengantin, tanggal, dan lokasi acara pernikahan</p>
+  <div class="shadcn-card p-3 p-sm-4 account-card">
+    <div class="mb-4 pb-3 border-bottom">
+      <h2 class="h4 fw-bold mb-1 text-dark">
+        <i class="bi bi-hearts text-primary me-2" aria-hidden="true"></i>Data Pernikahan
+      </h2>
+      <p class="text-secondary small mb-0">Isi informasi calon pengantin, tanggal, dan lokasi acara pernikahan</p>
     </div>
 
-    <!-- Alert Notifikasi -->
     <div v-if="successMessage" class="alert alert-success alert-dismissible fade show d-flex align-items-center mb-4" role="alert">
-      <i class="bi bi-check-circle-fill me-2 fs-5"></i>
+      <i class="bi bi-check-circle-fill me-2 fs-5" aria-hidden="true"></i>
       <div>{{ successMessage }}</div>
-      <button type="button" class="btn-close" @click="successMessage = ''" aria-label="Close"></button>
+      <button type="button" class="btn-close" @click="successMessage = ''" aria-label="Tutup notifikasi"></button>
     </div>
 
-    <div v-if="errorMessage" class="alert alert-danger alert-dismissible fade show d-flex align-items-center mb-4" role="alert">
-      <i class="bi bi-exclamation-triangle-fill me-2 fs-5"></i>
-      <div>{{ errorMessage }}</div>
-      <button type="button" class="btn-close" @click="errorMessage = ''" aria-label="Close"></button>
+    <div v-if="errorMessage" class="alert alert-danger alert-dismissible fade show d-flex justify-content-between align-items-center gap-2 mb-4" role="alert">
+      <div class="d-flex align-items-center">
+        <i class="bi bi-exclamation-triangle-fill me-2 fs-5" aria-hidden="true"></i>
+        <span>{{ errorMessage }}</span>
+      </div>
+      <div class="d-flex align-items-center gap-2">
+        <button type="button" class="btn btn-sm btn-shadcn-outline" @click="loadProfil">Muat Ulang</button>
+        <button type="button" class="btn-close position-static" @click="errorMessage = ''" aria-label="Tutup pesan error"></button>
+      </div>
     </div>
 
-    <!-- Loading State -->
     <div v-if="isLoading" class="text-center py-5">
       <div class="spinner-border text-primary" role="status">
         <span class="visually-hidden">Memuat data...</span>
       </div>
-      <p class="text-muted small mt-2 mb-0">Memuat data pernikahan...</p>
+      <p class="text-secondary small mt-2 mb-0">Memuat data pernikahan...</p>
     </div>
 
-    <!-- Form Konten -->
     <form v-else @submit.prevent="handleSimpan" class="row g-3">
       <div class="col-12 col-md-6">
-        <label class="form-label small fw-semibold">
-          <i class="bi bi-person-fill text-primary me-1"></i>Nama Calon Pengantin Pria
+        <label for="akun-pria" class="form-label small fw-semibold">
+          <i class="bi bi-person-fill text-primary me-1" aria-hidden="true"></i>Nama Calon Pengantin Pria
           <span class="text-danger">*</span>
         </label>
         <input
+          id="akun-pria"
           type="text"
           class="form-control"
           placeholder="Contoh: Raihan"
@@ -138,11 +140,12 @@ onMounted(() => {
         />
       </div>
       <div class="col-12 col-md-6">
-        <label class="form-label small fw-semibold">
-          <i class="bi bi-person-fill text-primary me-1"></i>Nama Calon Pengantin Wanita
+        <label for="akun-wanita" class="form-label small fw-semibold">
+          <i class="bi bi-person-fill text-primary me-1" aria-hidden="true"></i>Nama Calon Pengantin Wanita
           <span class="text-danger">*</span>
         </label>
         <input
+          id="akun-wanita"
           type="text"
           class="form-control"
           placeholder="Contoh: Sarah"
@@ -150,16 +153,17 @@ onMounted(() => {
         />
       </div>
       <div class="col-12 col-md-6">
-        <label class="form-label small fw-semibold">
-          <i class="bi bi-calendar-heart me-1 text-primary"></i>Tanggal Pernikahan
+        <label for="akun-tanggal" class="form-label small fw-semibold">
+          <i class="bi bi-calendar-heart me-1 text-primary" aria-hidden="true"></i>Tanggal Pernikahan
         </label>
-        <input type="date" class="form-control" v-model="profil.tanggal_pernikahan" />
+        <input id="akun-tanggal" type="date" class="form-control" v-model="profil.tanggal_pernikahan" />
       </div>
       <div class="col-12 col-md-6">
-        <label class="form-label small fw-semibold">
-          <i class="bi bi-geo-alt-fill me-1 text-primary"></i>Lokasi / Kota Acara
+        <label for="akun-lokasi" class="form-label small fw-semibold">
+          <i class="bi bi-geo-alt-fill me-1 text-primary" aria-hidden="true"></i>Lokasi / Kota Acara
         </label>
         <input
+          id="akun-lokasi"
           type="text"
           class="form-control"
           placeholder="Contoh: Jakarta"
@@ -167,16 +171,16 @@ onMounted(() => {
         />
       </div>
       <div class="col-12 d-flex flex-column flex-sm-row justify-content-between align-items-stretch align-items-sm-center gap-2 mt-3 pt-3 border-top account-footer">
-        <small class="text-muted text-center text-sm-start">
-          <i class="bi bi-shield-lock me-1"></i>Data disimpan untuk akun: <strong>{{ user.name || user.username }}</strong>
+        <small class="text-secondary text-center text-sm-start">
+          <i class="bi bi-shield-lock me-1" aria-hidden="true"></i>Data disimpan untuk akun: <strong>{{ user.name || user.username }}</strong>
         </small>
         <button
           type="submit"
-          class="btn btn-primary rounded-pill px-4 fw-semibold shadow-sm account-submit"
+          class="btn btn-primary px-4 account-submit"
           :disabled="isSubmitting"
         >
           <span v-if="isSubmitting" class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
-          <i v-else class="bi bi-save me-1"></i>
+          <i v-else class="bi bi-save me-1" aria-hidden="true"></i>
           {{ isSubmitting ? 'Menyimpan...' : 'Simpan Data' }}
         </button>
       </div>
@@ -186,24 +190,19 @@ onMounted(() => {
 
 <style scoped>
 .account-card .form-control {
-  min-height: 48px;
+  min-height: 44px;
   font-size: 16px;
 }
 
 .account-submit {
-  min-height: 48px;
+  min-height: 44px;
 }
 
-/* HP: tombol simpan full-width agar mudah dijangkau jempol */
 @media (max-width: 575.98px) {
-  .account-card {
-    border-radius: 1rem;
-  }
-
   .account-footer {
     position: sticky;
     bottom: 0;
-    background: #fff;
+    background: #ffffff;
     padding-bottom: 0.25rem;
   }
 

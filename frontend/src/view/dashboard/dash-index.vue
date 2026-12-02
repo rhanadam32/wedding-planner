@@ -4,9 +4,7 @@ import { authService, transaksiService, rencanaService, TamuServices, pengantinS
 
 const user = ref<User>(authService.getUser() || { name: 'Pengantin', role: 'Calon Pengantin', username: 'user', id_user: '' });
 
-// Ambil uid aktif selalu dari cookie (agar tidak stale setelah ganti akun).
-// Kembalikan apa adanya (hanya trim) agar request ke backend tidak berubah;
-// normalisasi case-insensitive hanya dilakukan saat perbandingan di isOwnedByUser.
+// Read fresh cookie so account switches never use stale uid; keep raw trim for API requests.
 const getActiveUid = (): string => {
   const fresh = authService.getUser();
   if (fresh) user.value = fresh;
@@ -14,8 +12,6 @@ const getActiveUid = (): string => {
   return String(raw ?? '').trim();
 };
 
-// Kandidat uid aktif (id_user, id, username) — dinormalisasi lowercase+trim.
-// Dipakai agar data legacy yang tersimpan sebagai username tetap kecocokan.
 const getUidCandidates = (): string[] => {
   const fresh = authService.getUser();
   const rawList = [fresh?.id_user, (fresh as User)?.id, fresh?.username];
@@ -27,16 +23,11 @@ const getUidCandidates = (): string[] => {
   return out;
 };
 
-// Ambil field id_user dari item secara toleran:
-// dukung varian key (id_user, idUser, ID_USER, "id user", userid, user, dll)
-// karena header Sheet bisa berbeda-beda.
+// Legacy Google Sheets exports may use variant column casings for id_user.
 const pickItemUid = (item: Record<string, unknown>): string => {
   if (!item || typeof item !== 'object') return '';
   const keys = Object.keys(item);
-  // Prioritas: key persis id_user dulu
-  const direct = (item as Record<string, unknown>)['id_user']
-    ?? (item as Record<string, unknown>)['idUser']
-    ?? (item as Record<string, unknown>)['ID_USER'];
+  const direct = item['id_user'] ?? item['idUser'] ?? item['ID_USER'];
   if (direct !== undefined && direct !== null && String(direct).trim() !== '') {
     return String(direct).trim().toLowerCase();
   }
@@ -44,26 +35,19 @@ const pickItemUid = (item: Record<string, unknown>): string => {
     const c = k.toLowerCase().replace(/[\s_]+/g, '');
     return c === 'iduser' || c === 'userid' || c === 'user';
   });
-  if (foundKey) return String((item as Record<string, unknown>)[foundKey] ?? '').trim().toLowerCase();
+  if (foundKey) return String(item[foundKey] ?? '').trim().toLowerCase();
   return '';
 };
 
-// Filter menurut field id_user: cocok jika uid item ada di kandidat uid aktif.
-// Data legacy tanpa id_user dikembalikan sebagai fallback (lihat filterOwned)
-// agar counter tidak 0 padahal data ada.
 const isOwnedByUser = (itemIdUser: unknown, uid: string): boolean => {
   const candidates = getUidCandidates();
-  // uid param bisa dari getActiveUid (trim saja) — normalisasi di sini
   const uidNorm = String(uid ?? '').trim().toLowerCase();
   if (uidNorm && !candidates.includes(uidNorm)) candidates.push(uidNorm);
   if (candidates.length === 0) return false;
   return candidates.includes(String(itemIdUser ?? '').trim().toLowerCase());
 };
 
-// Saring list milik user aktif. Jika hasil strict kosong tapi backend
-// mengembalikan data (misal data legacy tanpa id_user), pakai data
-// tanpa id_user sebagai fallback agar counter tetap muncul.
-// Data milik user LAIN (id_user terisi beda) tetap tidak ikut.
+// Fall back to unowned legacy rows only when strict uid matching yields zero items.
 const filterOwned = <T extends Record<string, unknown>>(data: T[]): T[] => {
   const strict = data.filter((item) => isOwnedByUser(pickItemUid(item), getActiveUid()));
   if (strict.length > 0) return strict;
@@ -74,17 +58,11 @@ const filterOwned = <T extends Record<string, unknown>>(data: T[]): T[] => {
   return strict;
 };
 
-// ============================================================
-// Inject dari dashboard.vue (layout parent)
-// ============================================================
 const weddingProfileInjected = inject<ReturnType<typeof ref<Pengantin | null>>>('weddingProfile');
 const sisaHariInjected = inject<ReturnType<typeof ref<number | null>>>('sisaHari');
-
-// Local state – di-fetch langsung agar tidak bergantung pada timing inject
 const localWeddingProfile = ref<Pengantin | null>(null);
 
-// Gabungkan: prioritaskan local fetch milik uid aktif.
-// Fallback ke inject HANYA jika id_user-nya cocok — cegah profil akun lain bocor saat timing fetch.
+// Guard injected profile by id_user to prevent stale data flashing across account switches.
 const weddingData = computed<Pengantin | null>(() => {
   if (localWeddingProfile.value) return localWeddingProfile.value;
   const injected = weddingProfileInjected?.value ?? null;
@@ -108,7 +86,6 @@ const fetchWeddingProfile = async () => {
   try {
     const uid = getActiveUid();
     const data = await pengantinService.getPengantin(uid);
-    // Pastikan profil yang dipakai benar milik uid aktif
     if (data && isOwnedByUser((data as Pengantin).id_user, uid)) {
       localWeddingProfile.value = data;
     } else {
@@ -119,9 +96,6 @@ const fetchWeddingProfile = async () => {
   }
 };
 
-// ============================================================
-// State Data
-// ============================================================
 const transaksiTerakhir = ref<Transaksi[]>([]);
 const totalSaldo = ref(0);
 const totalDebit = ref(0);
@@ -139,31 +113,30 @@ const isLoadingTransaksi = ref(true);
 const isLoadingRencana = ref(true);
 const isLoadingTamu = ref(true);
 
-// ============================================================
-// Computed: Wedding Info
-// ============================================================
+const errorTransaksi = ref('');
+const errorRencana = ref('');
+
 const namaPassangan = computed(() => {
   const p = weddingData.value;
-  if (!p) return '— & —';
-  const pria = p.calon_pengantin_pria?.trim() || '—';
-  const wanita = p.calon_pengantin_wanita?.trim() || '—';
+  if (!p) return 'Profil Pasangan Belum Diisi';
+  const pria = p.calon_pengantin_pria?.trim() || '-';
+  const wanita = p.calon_pengantin_wanita?.trim() || '-';
   return `${pria} & ${wanita}`;
 });
 
 const tanggalPernikahan = computed(() => {
   const tgl = weddingData.value?.tanggal_pernikahan;
-  if (!tgl) return '— Belum diisi —';
+  if (!tgl) return 'Belum diisi';
   const d = new Date(tgl);
   if (isNaN(d.getTime())) return tgl;
   return d.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 });
 
 const lokasiPernikahan = computed(() => {
-  return weddingData.value?.Lokasi?.trim() || '— Belum diisi —';
+  return weddingData.value?.Lokasi?.trim() || 'Belum diisi';
 });
 
 const sisaHari = computed(() => {
-  // Gunakan inject dari parent jika tersedia, else hitung sendiri
   if (sisaHariInjected?.value !== null && sisaHariInjected?.value !== undefined) {
     return sisaHariInjected.value;
   }
@@ -172,9 +145,9 @@ const sisaHari = computed(() => {
 
 const sisaHariLabel = computed(() => {
   const n = sisaHari.value;
-  if (n === null) return '—';
+  if (n === null) return '-';
   if (n > 0) return `${n}`;
-  if (n === 0) return '🎉';
+  if (n === 0) return 'Hari H';
   return `+${Math.abs(n)}`;
 });
 
@@ -191,9 +164,6 @@ const profilBelumLengkap = computed(() => {
   return !p?.calon_pengantin_pria && !p?.calon_pengantin_wanita;
 });
 
-// ============================================================
-// Computed: Progres Rencana
-// ============================================================
 const progresRencana = computed(() => {
   if (jumlahRencana.value === 0) return '0%';
   return `${Math.round((jumlahSelesai.value / jumlahRencana.value) * 100)}%`;
@@ -203,46 +173,39 @@ const progresSubtext = computed(() => {
   return `${jumlahSelesai.value} dari ${jumlahRencana.value} tugas selesai`;
 });
 
-// ============================================================
-// Computed: 4 Kartu Statistik
-// ============================================================
 const ringkasan = computed(() => [
   {
     label: 'Sisa Waktu',
     nilai: sisaHariLabel.value,
     subtext: sisaHariSubtext.value,
     icon: 'bi bi-calendar2-heart-fill',
-    bg: 'bg-primary-subtle text-primary'
+    badgeClass: 'shadcn-badge-primary'
   },
   {
     label: 'Progress',
     nilai: progresRencana.value,
     subtext: progresSubtext.value,
     icon: 'bi bi-check2-circle',
-    bg: 'bg-success-subtle text-success'
+    badgeClass: 'shadcn-badge-success'
   },
   {
     label: 'Tabungan',
-    nilai: isLoadingTransaksi.value ? '...' : formatRupiah(totalSaldo.value),
-    subtext: isLoadingTransaksi.value ? 'Memuat...' : `Debit ${formatRupiah(totalDebit.value)} · Kredit ${formatRupiah(totalKredit.value)}`,
+    nilai: isLoadingTransaksi.value ? 'Memuat...' : formatRupiah(totalSaldo.value),
+    subtext: isLoadingTransaksi.value ? 'Mengambil ringkasan' : `Debit ${formatRupiah(totalDebit.value)} | Kredit ${formatRupiah(totalKredit.value)}`,
     icon: 'bi bi-wallet2',
-    bg: 'bg-warning-subtle text-warning'
+    badgeClass: 'shadcn-badge-warning'
   },
   {
     label: 'Tamu',
-    nilai: isLoadingTamu.value ? '...' : `${jumlahTamu.value} Orang`,
-    subtext: isLoadingTamu.value ? 'Memuat...' : `${jumlahTamuHadir.value} sudah konfirmasi hadir`,
+    nilai: isLoadingTamu.value ? 'Memuat...' : `${jumlahTamu.value} Orang`,
+    subtext: isLoadingTamu.value ? 'Mengambil data RSVP' : `${jumlahTamuHadir.value} sudah konfirmasi hadir`,
     icon: 'bi bi-people-fill',
-    bg: 'bg-info-subtle text-info'
+    badgeClass: 'shadcn-badge-info'
   }
 ]);
 
-// Preview 5 rencana pertama
 const checklistPreview = computed(() => rencanaList.value.slice(0, 5));
 
-// ============================================================
-// Format Helper
-// ============================================================
 const formatRupiah = (value: number | string) => {
   const n = Number(value);
   if (Number.isNaN(n)) return String(value || '-');
@@ -253,19 +216,15 @@ const formatRupiah = (value: number | string) => {
   }).format(n);
 };
 
-// ============================================================
-// Fetch Data
-// ============================================================
-// Normalisasi status konfirmasi: 'hadir' / 'Hadir ' / 'HADIR' → 'hadir'
 const normKonfirmasi = (v: unknown): string => String(v ?? '').trim().toLowerCase();
 const normStatus = (v: unknown): string => String(v ?? '').trim().toLowerCase();
 
 const fetchTransaksi = async () => {
   isLoadingTransaksi.value = true;
+  errorTransaksi.value = '';
   try {
     const uid = getActiveUid();
     const data = await transaksiService.getTransaksi(uid);
-    // Pakai filterOwned (toleran varian key id_user) menurut field id_user
     const mine = filterOwned((Array.isArray(data) ? data : []) as unknown as Record<string, unknown>[]) as unknown as Transaksi[];
     transaksiTerakhir.value = [...mine].slice(-4).reverse();
     totalDebit.value = mine.reduce((sum, item) => {
@@ -280,6 +239,7 @@ const fetchTransaksi = async () => {
     jumlahTransaksi.value = mine.length;
   } catch (error) {
     console.error('Gagal memuat transaksi:', error);
+    errorTransaksi.value = 'Gagal memuat ringkasan transaksi.';
   } finally {
     isLoadingTransaksi.value = false;
   }
@@ -287,16 +247,17 @@ const fetchTransaksi = async () => {
 
 const fetchRencana = async () => {
   isLoadingRencana.value = true;
+  errorRencana.value = '';
   try {
     const uid = getActiveUid();
     const data = await rencanaService.getRencana(uid);
-    // Pakai filterOwned (toleran varian key id_user) menurut field id_user
     const mine = filterOwned((Array.isArray(data) ? data : []) as unknown as Record<string, unknown>[]) as unknown as RencanaItem[];
     rencanaList.value = mine;
     jumlahRencana.value = mine.length;
     jumlahSelesai.value = mine.filter(r => normStatus(r.status) === 'selesai').length;
   } catch (error) {
     console.error('Gagal memuat rencana:', error);
+    errorRencana.value = 'Gagal memuat daftar rencana.';
   } finally {
     isLoadingRencana.value = false;
   }
@@ -308,12 +269,9 @@ const fetchTamu = async () => {
     const uid = getActiveUid();
     const data = await TamuServices.getTamu(uid);
     const raw = Array.isArray(data) ? data : [];
-    // Pakai filterOwned (toleran varian key id_user) menurut field id_user,
-    // fallback ke data legacy tanpa id_user agar counter tidak 0 padahal data ada
     const mine = filterOwned(raw as unknown as Record<string, unknown>[]) as unknown as typeof raw;
     jumlahTamu.value = mine.length;
     jumlahTamuHadir.value = mine.filter(t => normKonfirmasi((t as unknown as Record<string, unknown>)['konfirmasi']) === 'hadir').length;
-    console.debug('[dash-index] tamu:', { uid, candidates: getUidCandidates(), rawCount: raw.length, mineCount: mine.length, sample: raw[0] });
   } catch (error) {
     console.error('Gagal memuat tamu:', error);
   } finally {
@@ -329,26 +287,25 @@ onMounted(async () => {
 
 <template>
   <div class="dash-content d-flex flex-column gap-3 gap-md-4">
-
-    <!-- ===== BANNER ATAS: INFO PERNIKAHAN ===== -->
-    <div class="card border-0 rounded-4 shadow-sm p-3 p-sm-4 bg-white">
+    <section class="shadcn-card p-3 p-sm-4">
       <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3">
         <div class="flex-grow-1">
-          <!-- Badge Rencana Mandiri (Nuansa Violet) -->
-          <span class="badge bg-primary-subtle text-primary px-3 py-1 rounded-pill mb-2 fw-semibold">
-            <i class="bi bi-heart-fill me-1"></i> Rencana Pernikahan Mandiri
+          <span class="shadcn-badge shadcn-badge-primary mb-2">
+            <i class="bi bi-heart-fill" aria-hidden="true"></i> Rencana Pernikahan Mandiri
           </span>
-          <h3 class="fw-bold text-dark mb-1 text-break">{{ namaPassangan }}</h3>
-          <p class="text-muted mb-0 d-flex flex-wrap gap-2 gap-sm-3 small mt-2">
-            <span><i class="bi bi-calendar-event me-1 text-primary"></i>{{ tanggalPernikahan }}</span>
-            <span><i class="bi bi-geo-alt me-1 text-primary"></i>{{ lokasiPernikahan }}</span>
-            <span><i class="bi bi-person me-1 text-primary"></i>Akun: {{ user.name }} <span v-if="user.id_user" class="badge bg-light text-muted border ms-1">ID: {{ user.id_user }}</span></span>
+          <h2 class="h4 fw-bold text-dark mb-1 text-break">{{ namaPassangan }}</h2>
+          <p class="text-secondary mb-0 d-flex flex-wrap gap-2 gap-sm-3 small mt-2">
+            <span><i class="bi bi-calendar-event me-1 text-primary" aria-hidden="true"></i>{{ tanggalPernikahan }}</span>
+            <span><i class="bi bi-geo-alt me-1 text-primary" aria-hidden="true"></i>{{ lokasiPernikahan }}</span>
+            <span>
+              <i class="bi bi-person me-1 text-primary" aria-hidden="true"></i>Akun: {{ user.name }}
+              <span v-if="user.id_user" class="shadcn-badge shadcn-badge-neutral ms-1">ID: {{ user.id_user }}</span>
+            </span>
           </p>
         </div>
 
-        <!-- Countdown Box -->
-        <div class="countdown-box w-auto w-md-auto text-center bg-light p-3 rounded-4 border flex-shrink-0" style="min-width: 140px;">
-          <span v-if="sisaHari === null" class="text-muted small d-block text-center">Tanggal<br class="d-none d-md-block"> belum diisi</span>
+        <div class="countdown-box shadcn-surface-muted text-center p-3 flex-shrink-0" style="min-width: 150px;">
+          <span v-if="sisaHari === null" class="text-secondary small d-block text-center">Tanggal<br class="d-none d-md-block"> belum diisi</span>
           <template v-else>
             <span
               class="display-6 fw-bold lh-1 d-block"
@@ -356,55 +313,56 @@ onMounted(async () => {
             >
               {{ sisaHariLabel }}
             </span>
-            <span class="d-block text-muted small fw-semibold mt-1">{{ sisaHariSubtext }}</span>
+            <span class="d-block text-secondary small fw-semibold mt-1">{{ sisaHariSubtext }}</span>
           </template>
         </div>
       </div>
-    </div>
+    </section>
 
-    <!-- ===== 4 KARTU STATISTIK ===== -->
-    <div class="row g-2 g-sm-3 stat-grid">
-      <div v-for="(item, idx) in ringkasan" :key="idx" class="col-6 col-lg-4">
-        <div class="card border-0 rounded-4 shadow-sm p-2 p-sm-4 bg-white h-100 stat-card">
-          <div class="d-flex align-items-center justify-content-between mb-1 mb-sm-2 gap-1">
-            <div class="overflow-hidden me-1 me-sm-2 flex-grow-1" style="min-width: 0;">
-              <small class="text-muted d-block fw-semibold text-truncate stat-label">{{ item.label }}</small>
-              <h5 class="fw-bold mb-0 mt-1 text-dark stat-value">{{ item.nilai }}</h5>
+    <section class="row g-2 g-sm-3 stat-grid" aria-label="Ringkasan Statistik">
+      <div v-for="(item, idx) in ringkasan" :key="idx" class="col-6 col-xl-3">
+        <div class="shadcn-card p-3 p-sm-4 h-100 stat-card">
+          <div class="d-flex align-items-start justify-content-between mb-2 gap-2">
+            <div class="overflow-hidden flex-grow-1" style="min-width: 0;">
+              <small class="text-secondary d-block fw-semibold text-truncate stat-label">{{ item.label }}</small>
+              <div class="fw-bold mb-0 mt-1 text-dark stat-value">{{ item.nilai }}</div>
             </div>
-            <div :class="item.bg" class="rounded-3 d-flex align-items-center justify-content-center flex-shrink-0 stat-icon" style="width: 48px; height: 48px;">
-              <i :class="item.icon" class="fs-4"></i>
+            <div :class="item.badgeClass" class="shadcn-badge flex-shrink-0 stat-icon justify-content-center" style="width: 40px; height: 40px; padding: 0;">
+              <i :class="item.icon" class="fs-5" aria-hidden="true"></i>
             </div>
           </div>
-          <small class="text-muted d-block stat-subtext">{{ item.subtext }}</small>
+          <small class="text-secondary d-block stat-subtext">{{ item.subtext }}</small>
         </div>
       </div>
-    </div>
+    </section>
 
-    <!-- ===== MAIN TWO-COLUMN ===== -->
-    <div class="row g-3 g-md-4">
-
-      <!-- KOLOM KIRI: CHECKLIST RENCANA -->
+    <section class="row g-3 g-md-4">
       <div class="col-12 col-lg-7">
-        <div class="card border-0 rounded-4 shadow-sm p-3 p-sm-4 bg-white h-100">
+        <div class="shadcn-card p-3 p-sm-4 h-100 d-flex flex-column">
           <div class="d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-2 mb-3 pb-2 border-bottom">
             <div>
-              <h5 class="fw-bold mb-0 text-dark">
-                <i class="bi bi-check2-square text-primary me-2"></i>Checklist Persiapan
-              </h5>
-              <small class="text-muted">{{ progresSubtext }}</small>
+              <h2 class="h5 fw-bold mb-0 text-dark">
+                <i class="bi bi-check2-square text-primary me-2" aria-hidden="true"></i>Checklist Persiapan
+              </h2>
+              <small class="text-secondary">{{ progresSubtext }}</small>
             </div>
-            <router-link to="/dashboard/rencana" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold shadow-sm align-self-start align-self-sm-center">
+            <router-link to="/dashboard/rencana" class="btn btn-sm btn-outline-primary px-3 align-self-start align-self-sm-center">
               Lihat Semua
             </router-link>
           </div>
 
-          <div v-if="isLoadingRencana" class="text-center py-4 text-muted">
+          <div v-if="isLoadingRencana" class="text-center py-4 text-secondary">
             <div class="spinner-border spinner-border-sm text-primary mb-2" role="status"></div>
             <p class="small mb-0">Memuat rencana...</p>
           </div>
 
-          <div v-else-if="checklistPreview.length === 0" class="text-center py-4 text-muted">
-            <i class="bi bi-clipboard-x fs-2 d-block mb-2 text-secondary"></i>
+          <div v-else-if="errorRencana" class="alert alert-danger py-2 px-3 small d-flex justify-content-between align-items-center gap-2" role="alert">
+            <span>{{ errorRencana }}</span>
+            <button type="button" class="btn btn-sm btn-shadcn-outline" @click="fetchRencana">Coba Lagi</button>
+          </div>
+
+          <div v-else-if="checklistPreview.length === 0" class="text-center py-4 text-secondary">
+            <i class="bi bi-clipboard-x fs-2 d-block mb-2 text-secondary" aria-hidden="true"></i>
             <p class="small mb-0">Belum ada rencana. <router-link to="/dashboard/rencana">Tambah sekarang</router-link></p>
           </div>
 
@@ -417,27 +375,27 @@ onMounted(async () => {
               <div class="d-flex align-items-center gap-2 flex-grow-1 overflow-hidden">
                 <i
                   class="bi flex-shrink-0 fs-5"
-                  :class="item.status === 'selesai' ? 'bi-check-circle-fill text-success' : 'bi-circle text-warning'"
+                  :class="item.status === 'selesai' ? 'bi-check-circle-fill text-success' : 'bi-circle text-secondary'"
+                  aria-hidden="true"
                 ></i>
                 <span
                   class="text-break"
-                  :class="item.status === 'selesai' ? 'text-decoration-line-through text-muted small' : 'fw-medium text-dark small'"
+                  :class="item.status === 'selesai' ? 'text-decoration-line-through text-secondary small' : 'fw-medium text-dark small'"
                 >
                   {{ item.TugasRencana }}
                 </span>
               </div>
               <span
-                class="badge rounded-pill flex-shrink-0"
-                :class="item.status === 'selesai' ? 'bg-success-subtle text-success' : 'bg-warning-subtle text-warning'"
+                class="shadcn-badge flex-shrink-0"
+                :class="item.status === 'selesai' ? 'shadcn-badge-success' : 'shadcn-badge-warning'"
               >
                 {{ item.status === 'selesai' ? 'Selesai' : 'Pending' }}
               </span>
             </div>
           </div>
 
-          <!-- Progress Bar (Nuansa Violet) -->
-          <div v-if="!isLoadingRencana && jumlahRencana > 0" class="mt-3 pt-2 border-top">
-            <div class="d-flex justify-content-between small text-muted mb-1">
+          <div v-if="!isLoadingRencana && jumlahRencana > 0" class="mt-auto pt-3 border-top">
+            <div class="d-flex justify-content-between small text-secondary mb-1">
               <span>Progress</span>
               <span class="fw-semibold text-primary">{{ progresRencana }}</span>
             </div>
@@ -448,34 +406,39 @@ onMounted(async () => {
                 :style="{ width: progresRencana }"
                 :aria-valuenow="jumlahSelesai"
                 :aria-valuemax="jumlahRencana"
+                aria-label="Persentase selesai checklist"
               ></div>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- KOLOM KANAN: TRANSAKSI TERAKHIR -->
       <div class="col-12 col-lg-5">
-        <div class="card border-0 rounded-4 shadow-sm p-3 p-sm-4 bg-white h-100">
+        <div class="shadcn-card p-3 p-sm-4 h-100 d-flex flex-column">
           <div class="d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-2 mb-3 pb-2 border-bottom">
             <div>
-              <h5 class="fw-bold mb-0 text-dark">
-                <i class="bi bi-receipt text-primary me-2"></i>Transaksi Terakhir
-              </h5>
-              <small class="text-muted">{{ isLoadingTransaksi ? 'Memuat...' : `${jumlahTransaksi} transaksi total` }}</small>
+              <h2 class="h5 fw-bold mb-0 text-dark">
+                <i class="bi bi-receipt text-primary me-2" aria-hidden="true"></i>Transaksi Terakhir
+              </h2>
+              <small class="text-secondary">{{ isLoadingTransaksi ? 'Memuat...' : `${jumlahTransaksi} transaksi total` }}</small>
             </div>
-            <router-link to="/dashboard/transaksi" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold shadow-sm align-self-start align-self-sm-center">
+            <router-link to="/dashboard/transaksi" class="btn btn-sm btn-outline-primary px-3 align-self-start align-self-sm-center">
               Lihat Semua
             </router-link>
           </div>
 
-          <div v-if="isLoadingTransaksi" class="text-center py-4 text-muted">
-            <div class="spinner-border spinner-border-sm text-warning mb-2" role="status"></div>
+          <div v-if="isLoadingTransaksi" class="text-center py-4 text-secondary">
+            <div class="spinner-border spinner-border-sm text-primary mb-2" role="status"></div>
             <p class="small mb-0">Memuat transaksi...</p>
           </div>
 
-          <div v-else-if="transaksiTerakhir.length === 0" class="text-center py-4 text-muted">
-            <i class="bi bi-wallet2 fs-2 d-block mb-2 text-secondary"></i>
+          <div v-else-if="errorTransaksi" class="alert alert-danger py-2 px-3 small d-flex justify-content-between align-items-center gap-2" role="alert">
+            <span>{{ errorTransaksi }}</span>
+            <button type="button" class="btn btn-sm btn-shadcn-outline" @click="fetchTransaksi">Coba Lagi</button>
+          </div>
+
+          <div v-else-if="transaksiTerakhir.length === 0" class="text-center py-4 text-secondary">
+            <i class="bi bi-wallet2 fs-2 d-block mb-2 text-secondary" aria-hidden="true"></i>
             <p class="small mb-0">Belum ada transaksi. <router-link to="/dashboard/transaksi">Tambah sekarang</router-link></p>
           </div>
 
@@ -485,20 +448,19 @@ onMounted(async () => {
               :key="trx.id_transaksi"
               class="dash-trx-row"
             >
-              <!-- Ikon tipe -->
               <div
                 class="dash-trx-icon flex-shrink-0"
-                :class="Number(trx.Kredit_Debit) < 0 ? 'dash-trx-out' : 'dash-trx-in'"
+                :class="Number(trx.Kredit_Debit) < 0 ? 'shadcn-badge-danger' : 'shadcn-badge-success'"
               >
                 <i
                   class="bi"
                   :class="Number(trx.Kredit_Debit) < 0 ? 'bi-arrow-up-right' : 'bi-arrow-down-left'"
+                  aria-hidden="true"
                 ></i>
               </div>
 
-              <!-- Tengah: keterangan + meta sebaris -->
               <div class="dash-trx-main">
-                <div class="dash-trx-title" :title="trx.Keterangan || '—'">{{ trx.Keterangan || '—' }}</div>
+                <div class="dash-trx-title" :title="trx.Keterangan || '-'">{{ trx.Keterangan || '-' }}</div>
                 <div class="dash-trx-meta">
                   <span>{{ trx.tanggal || '-' }}</span>
                   <span class="dash-trx-dot">•</span>
@@ -506,28 +468,26 @@ onMounted(async () => {
                 </div>
               </div>
 
-              <!-- Kanan: nominal + badge -->
               <div class="dash-trx-side flex-shrink-0">
                 <div
                   class="dash-trx-amount"
                   :class="Number(trx.Kredit_Debit) < 0 ? 'text-danger' : 'text-success'"
-                >{{ (Number(trx.Kredit_Debit) < 0 ? '−' : '+') + formatRupiah(Math.abs(Number(trx.Kredit_Debit))) }}</div>
+                >{{ (Number(trx.Kredit_Debit) < 0 ? '-' : '+') + formatRupiah(Math.abs(Number(trx.Kredit_Debit))) }}</div>
                 <span
-                  class="badge rounded-pill dash-trx-badge"
-                  :class="Number(trx.Kredit_Debit) >= 0 ? 'bg-success-subtle text-success' : 'bg-danger-subtle text-danger'"
+                  class="shadcn-badge dash-trx-badge"
+                  :class="Number(trx.Kredit_Debit) >= 0 ? 'shadcn-badge-success' : 'shadcn-badge-danger'"
                 >{{ Number(trx.Kredit_Debit) >= 0 ? 'Debit' : 'Kredit' }}</span>
               </div>
             </div>
           </div>
 
-          <!-- Total -->
-          <div v-if="!isLoadingTransaksi && jumlahTransaksi > 0" class="mt-3 pt-2 border-top">
+          <div v-if="!isLoadingTransaksi && jumlahTransaksi > 0" class="mt-auto pt-3 border-top">
             <div class="d-flex justify-content-between align-items-center mb-1">
-              <small class="text-muted">Total Debit</small>
+              <small class="text-secondary">Total Debit</small>
               <span class="fw-semibold text-success small">{{ formatRupiah(totalDebit) }}</span>
             </div>
             <div class="d-flex justify-content-between align-items-center mb-1">
-              <small class="text-muted">Total Kredit</small>
+              <small class="text-secondary">Total Kredit</small>
               <span class="fw-semibold text-danger small">{{ formatRupiah(totalKredit) }}</span>
             </div>
             <div class="d-flex justify-content-between align-items-center pt-2 border-top mt-1">
@@ -537,35 +497,28 @@ onMounted(async () => {
           </div>
         </div>
       </div>
+    </section>
 
-    </div>
-
-    <!-- ===== BANNER SETUP PROFIL (jika profil kosong) ===== -->
-    <div v-if="profilBelumLengkap" class="card border-0 rounded-4 shadow-sm p-3 p-sm-4 bg-white">
+    <section v-if="profilBelumLengkap" class="shadcn-card p-3 p-sm-4">
       <div class="d-flex flex-column flex-sm-row align-items-start align-items-sm-center justify-content-between gap-3">
         <div class="d-flex align-items-center gap-3 flex-grow-1">
-          <div class="bg-primary-subtle text-primary rounded-3 p-3 d-flex align-items-center justify-content-center flex-shrink-0" style="width: 52px; height: 52px;">
-            <i class="bi bi-person-heart fs-4"></i>
+          <div class="shadcn-badge shadcn-badge-primary justify-content-center flex-shrink-0" style="width: 48px; height: 48px; padding: 0;">
+            <i class="bi bi-person-heart fs-4" aria-hidden="true"></i>
           </div>
           <div>
-            <h6 class="fw-bold text-dark mb-1">Lengkapi Data Pernikahan Anda</h6>
-            <small class="text-muted">Isi nama pengantin, tanggal, dan lokasi agar dashboard tampil lebih personal.</small>
+            <h3 class="h6 fw-bold text-dark mb-1">Lengkapi Data Pernikahan Anda</h3>
+            <small class="text-secondary">Isi nama pengantin, tanggal, dan lokasi agar dashboard tampil lebih personal.</small>
           </div>
         </div>
-        <router-link to="/dashboard/akun" class="btn btn-primary btn-sm rounded-pill px-4 fw-semibold flex-shrink-0 align-self-stretch align-self-sm-center text-center shadow-sm">
-          <i class="bi bi-pencil me-1"></i> Lengkapi
+        <router-link to="/dashboard/akun" class="btn btn-primary btn-sm px-4 flex-shrink-0 align-self-stretch align-self-sm-center text-center d-inline-flex align-items-center justify-content-center" style="min-height: 44px;">
+          <i class="bi bi-pencil me-1" aria-hidden="true"></i> Lengkapi
         </router-link>
       </div>
-    </div>
-
+    </section>
   </div>
 </template>
 
 <style scoped>
-.cursor-pointer {
-  cursor: pointer;
-}
-
 .stat-value {
   font-size: 1.15rem;
   word-break: break-word;
@@ -583,17 +536,12 @@ onMounted(async () => {
   min-height: 2.1em;
 }
 
-.stat-icon {
-  padding: 0.75rem;
-}
-
-/* ===== Widget Transaksi Terakhir: list satu baris ala mutasi ===== */
 .dash-trx-list {
   display: flex;
   flex-direction: column;
-  background: #fff;
-  border: 1px solid #e9ecef;
-  border-radius: 0.9rem;
+  background: #ffffff;
+  border: 1px solid var(--shadcn-border);
+  border-radius: 0.5rem;
   overflow: hidden;
 }
 
@@ -602,31 +550,19 @@ onMounted(async () => {
   align-items: center;
   gap: 0.65rem;
   padding: 0.7rem 0.8rem;
-  background: #fff;
+  background: #ffffff;
 }
 
 .dash-trx-row + .dash-trx-row {
-  border-top: 1px solid #f1f3f5;
+  border-top: 1px solid #f4f4f5;
 }
 
 .dash-trx-icon {
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
   justify-content: center;
   font-size: 1rem;
-}
-
-.dash-trx-in {
-  background: var(--bs-success-bg-subtle, #d1e7dd);
-  color: var(--bs-success, #198754);
-}
-
-.dash-trx-out {
-  background: var(--bs-danger-bg-subtle, #f8d7da);
-  color: var(--bs-danger, #dc3545);
 }
 
 .dash-trx-main {
@@ -636,7 +572,7 @@ onMounted(async () => {
 
 .dash-trx-title {
   font-weight: 700;
-  color: #212529;
+  color: #18181b;
   font-size: 0.85rem;
   line-height: 1.3;
   white-space: nowrap;
@@ -646,7 +582,7 @@ onMounted(async () => {
 
 .dash-trx-meta {
   font-size: 0.72rem;
-  color: #6c757d;
+  color: #52525b;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -655,7 +591,6 @@ onMounted(async () => {
 
 .dash-trx-dot {
   margin: 0 0.3rem;
-  opacity: 0.6;
 }
 
 .dash-trx-side {
@@ -667,24 +602,19 @@ onMounted(async () => {
 }
 
 .dash-trx-amount {
-  font-weight: 800;
+  font-weight: 700;
   font-size: 0.82rem;
   white-space: nowrap;
 }
 
 .dash-trx-badge {
-  font-size: 0.62rem;
+  font-size: 0.65rem;
+  padding: 0.15rem 0.45rem;
 }
 
-/* ===== HP: banner full-width, statistik 2 kolom rapat ===== */
 @media (max-width: 575.98px) {
   .dash-content {
     gap: 0.75rem;
-  }
-
-  .dash-content h3 {
-    font-size: 1.3rem;
-    line-height: 1.3;
   }
 
   .countdown-box {
@@ -710,10 +640,6 @@ onMounted(async () => {
     padding-right: 0.25rem;
   }
 
-  .stat-card {
-    border-radius: 1rem;
-  }
-
   .stat-value {
     font-size: 0.92rem;
   }
@@ -727,13 +653,12 @@ onMounted(async () => {
   }
 
   .stat-icon {
-    width: 38px !important;
-    height: 38px !important;
-    padding: 0.5rem;
+    width: 36px !important;
+    height: 36px !important;
   }
 
   .stat-icon i {
-    font-size: 1.1rem !important;
+    font-size: 1rem !important;
   }
 }
 </style>

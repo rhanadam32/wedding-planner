@@ -1,27 +1,23 @@
-/* ==========================================================================
-   💜 VIOLET THEME DESIGN SYSTEM (Wedding Planner)
-   Berdasarkan standar skill/humanize_codebase_guide.md:
-   - Self-documenting tokens: variabel CSS deskriptif dan terstruktur
-   - Harmonisasi warna violet modern & elegan untuk UI pernikahan
-   - Konsistensi Bootstrap 5 variable injection & utility class overrides
-   ========================================================================== */
-
 :root,
 [data-bs-theme="light"] {
-  /* ── 1. Violet Design Tokens ── */
-  --violet-50:  #fbf9ff; /* Ultra light canvas / card backdrop */
-  --violet-100: #f3effe; /* Subtle container & hover tint */
-  --violet-200: #ede5fd; /* Soft border & pill badge highlight */
-  --violet-300: #ddd0fc; /* Muted element border */
-  --violet-400: #c4b5fd; /* Soft interactive outline */
-  --violet-500: #a78bfa; /* Focus ring & lighter accent */
-  --violet-600: #8b5cf6; /* Vibrant violet highlight */
-  --violet-700: #7c3aed; /* Primary Brand Violet */
-  --violet-800: #6d28d9; /* Interactive Hover State */
-  --violet-900: #5b21b6; /* Active & Pressed State */
-  --violet-950: #4c1d95; /* Deep Contrast Text / Headings */
+  --violet-50: #fbf9ff;
+  --violet-100: #f3effe;
+  --violet-200: #ede5fd;
+  --violet-300: #ddd0fc;
+  --violet-400: #c4b5fd;
+  --violet-500: #a78bfa;
+  --violet-600: #8b5cf6;
+  --violet-700: #7c3aed;
+  --violet-800: #6d28d9;
+  --violet-900: #5b21b6;
+  --violet-950: #4c1d95;
 
-  /* ── 2. Bootstrap 5 Core Overrides ── */
+  --shadcn-border: #e4e4e7;
+  --shadcn-border-subtle: #ede5fd;
+  --shadcn-muted: #71717a;
+  --shadcn-surface: #ffffff;
+  --shadcn-subtle: #f4f4f5;
+
   --bs-primary: #7c3aed;
   --bs-primary-rgb: 124, 58, 237;
   --bs-primary-text-emphasis: #5b21b6;
@@ -33,12 +29,18 @@
   --bs-link-hover-color: #6d28d9;
   --bs-link-hover-color-rgb: 109, 40, 217;
 
+  --bs-border-color: var(--shadcn-border);
+  --bs-border-radius: 0.375rem;
+  --bs-border-radius-sm: 0.25rem;
+  --bs-border-radius-lg: 0.5rem;
+  --bs-border-radius-xl: 0.5rem;
+
   --bs-focus-ring-color: rgba(124, 58, 237, 0.25);
   --bs-body-bg: #f8f7fc;
-  --bs-body-color: #212529;
+  --bs-body-color: #18181b;
+  --bs-secondary-color: #52525b;
 }
 
-/* ── 3. Base Body & Root Typography ── */
 body {
   margin: 0;
   min-width: 320px;
@@ -61,14 +63,48 @@ body {
 a {
   color: var(--bs-link-color);
   text-decoration: none;
-  transition: color 0.15s ease-in-out;
+  transition: color 0.15s ease;
 }
 
 a:hover {
   color: var(--bs-link-hover-color);
 }
 
-/* ── 4. Buttons (Primary & Outline Violet) ── */
+/* Shadcn-like keyboard focus visibility across interactive controls */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--violet-700);
+  outline-offset: 2px;
+}
+
+.cursor-pointer {
+  cursor: pointer;
+}
+
+/* Surfaces & cards: 1px crisp border, flat elevation */
+.shadcn-card {
+  background-color: var(--shadcn-surface);
+  border: 1px solid var(--shadcn-border);
+  border-radius: 0.5rem;
+}
+
+.shadcn-surface-muted {
+  background-color: var(--violet-50);
+  border: 1px solid var(--shadcn-border-subtle);
+  border-radius: 0.5rem;
+}
+
+.btn {
+  border-radius: 0.375rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
 .btn-primary {
   --bs-btn-bg: #7c3aed;
   --bs-btn-border-color: #7c3aed;
@@ -78,61 +114,95 @@ a:hover {
   --bs-btn-active-border-color: #5b21b6;
   --bs-btn-disabled-bg: #a78bfa;
   --bs-btn-disabled-border-color: #a78bfa;
-  --bs-btn-focus-shadow-rgb: 124, 58, 237;
   background-color: #7c3aed !important;
   border-color: #7c3aed !important;
   color: #ffffff !important;
-  transition: all 0.2s ease-in-out;
 }
 
 .btn-primary:hover,
-.btn-primary:focus {
+.btn-primary:focus-visible {
   background-color: #6d28d9 !important;
   border-color: #6d28d9 !important;
   color: #ffffff !important;
-  box-shadow: 0 4px 12px rgba(124, 58, 237, 0.25);
 }
 
 .btn-primary:active {
   background-color: #5b21b6 !important;
   border-color: #5b21b6 !important;
-  color: #ffffff !important;
-  transform: translateY(1px);
 }
 
 .btn-outline-primary {
   --bs-btn-color: #7c3aed;
-  --bs-btn-border-color: #7c3aed;
-  --bs-btn-hover-bg: #7c3aed;
+  --bs-btn-border-color: #ddd0fc;
+  --bs-btn-hover-bg: #f3effe;
   --bs-btn-hover-border-color: #7c3aed;
-  --bs-btn-active-bg: #6d28d9;
-  --bs-btn-active-border-color: #6d28d9;
-  --bs-btn-focus-shadow-rgb: 124, 58, 237;
+  --bs-btn-active-bg: #ede5fd;
   color: #7c3aed !important;
-  border-color: #7c3aed !important;
-  background-color: transparent;
-  transition: all 0.2s ease-in-out;
+  border-color: #ddd0fc !important;
+  background-color: #ffffff;
 }
 
 .btn-outline-primary:hover,
-.btn-outline-primary:focus {
-  background-color: #7c3aed !important;
+.btn-outline-primary:focus-visible {
+  background-color: #f3effe !important;
   border-color: #7c3aed !important;
-  color: #ffffff !important;
-  box-shadow: 0 4px 12px rgba(124, 58, 237, 0.2);
+  color: #5b21b6 !important;
 }
 
-.btn-outline-primary:active {
-  background-color: #6d28d9 !important;
-  border-color: #6d28d9 !important;
-  color: #ffffff !important;
+.btn-shadcn-outline {
+  background-color: #ffffff;
+  border: 1px solid var(--shadcn-border);
+  color: #18181b;
 }
 
-/* ── 5. Form Elements (Inputs, Selects, Radios, Checkboxes) ── */
+.btn-shadcn-outline:hover,
+.btn-shadcn-outline:focus-visible {
+  background-color: var(--shadcn-subtle);
+  border-color: #d4d4d8;
+  color: #18181b;
+}
+
+.btn-shadcn-ghost {
+  background-color: transparent;
+  border: 1px solid transparent;
+  color: #3f3f46;
+}
+
+.btn-shadcn-ghost:hover,
+.btn-shadcn-ghost:focus-visible {
+  background-color: var(--violet-100);
+  color: var(--violet-700);
+}
+
+/* Touch targets >= 44x44px keep icon actions usable on mobile. */
+.btn-icon-touch {
+  min-width: 44px;
+  min-height: 44px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.375rem;
+}
+
+.form-control,
+.form-select {
+  border-color: var(--shadcn-border);
+  border-radius: 0.375rem;
+  font-size: 0.95rem;
+}
+
 .form-control:focus,
 .form-select:focus {
-  border-color: #a78bfa !important;
-  box-shadow: 0 0 0 0.25rem rgba(124, 58, 237, 0.18) !important;
+  border-color: var(--violet-700) !important;
+  box-shadow: 0 0 0 2px rgba(124, 58, 237, 0.2) !important;
+}
+
+.form-check-input {
+  border-color: #a1a1aa;
+  cursor: pointer;
 }
 
 .form-check-input:checked {
@@ -141,11 +211,11 @@ a:hover {
 }
 
 .form-check-input:focus {
-  border-color: #a78bfa !important;
-  box-shadow: 0 0 0 0.25rem rgba(124, 58, 237, 0.2) !important;
+  border-color: #7c3aed !important;
+  box-shadow: 0 0 0 2px rgba(124, 58, 237, 0.2) !important;
 }
 
-/* ── 6. Utility Overrides (Text, Background, Borders, Spinners) ── */
+/* Semantic utilities & high-contrast WCAG AA badges */
 .text-primary {
   color: #7c3aed !important;
 }
@@ -157,7 +227,7 @@ a:hover {
 
 .bg-primary-subtle {
   background-color: #f3effe !important;
-  color: #6d28d9 !important;
+  color: #5b21b6 !important;
 }
 
 .border-primary {
@@ -176,24 +246,141 @@ a:hover {
   background-color: #7c3aed !important;
 }
 
-.badge.bg-primary-subtle {
-  background-color: #f3effe !important;
-  color: #6d28d9 !important;
-  border: 1px solid #ede5fd;
+.shadcn-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.625rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.25;
+  border-radius: 0.375rem;
+  border: 1px solid transparent;
 }
 
-/* ── 7. Unified Monochromatic Logo Utility ── */
-.brand-logo-icon {
-  color: #7c3aed !important;
+.shadcn-badge-primary {
+  background-color: #f3effe;
+  color: #5b21b6;
+  border-color: #ddd0fc;
 }
 
-.brand-logo-text {
-  color: #7c3aed !important;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+.shadcn-badge-neutral {
+  background-color: #f4f4f5;
+  color: #3f3f46;
+  border-color: #e4e4e7;
 }
 
-/* ── 8. Table Hover Violet Touch ── */
-.table-hover > tbody > tr:hover > * {
+.shadcn-badge-success {
+  background-color: #ecfdf5;
+  color: #065f46;
+  border-color: #a7f3d0;
+}
+
+.shadcn-badge-warning {
+  background-color: #fffbeb;
+  color: #92400e;
+  border-color: #fde68a;
+}
+
+.shadcn-badge-danger {
+  background-color: #fef2f2;
+  color: #991b1b;
+  border-color: #fecaca;
+}
+
+.shadcn-badge-info {
+  background-color: #f0f9ff;
+  color: #075985;
+  border-color: #bae6fd;
+}
+
+.table-shadcn {
+  margin-bottom: 0;
+  border-color: var(--shadcn-border);
+}
+
+.table-shadcn thead th {
+  background-color: #fafafa;
+  color: #52525b;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--shadcn-border);
+  padding: 0.75rem 1rem;
+}
+
+.table-shadcn tbody td {
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid #f4f4f5;
+  vertical-align: middle;
+}
+
+.table-shadcn.table-hover > tbody > tr:hover > * {
   --bs-table-hover-bg: #f8f6fe;
+}
+
+/* Shadow is reserved for floating overlays only; cards stay flat with 1px borders. */
+.shadcn-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(24, 24, 27, 0.5);
+  z-index: 1050;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  overflow-y: auto;
+}
+
+.shadcn-modal-dialog {
+  background-color: var(--shadcn-surface);
+  border: 1px solid var(--shadcn-border);
+  border-radius: 0.5rem;
+  box-shadow: 0 10px 30px rgba(24, 24, 27, 0.14);
+  width: 100%;
+  max-width: 480px;
+  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 575.98px) {
+  .shadcn-modal-backdrop {
+    padding: 0;
+    align-items: flex-end;
+  }
+
+  .shadcn-modal-dialog {
+    max-width: 100%;
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+    border-top-left-radius: 0.75rem;
+    border-top-right-radius: 0.75rem;
+    max-height: calc(100vh - 3rem);
+    max-height: calc(100dvh - 3rem);
+  }
+}
+
+.spin-anim {
+  display: inline-block;
+  animation: shadcn-spin 0.8s linear infinite;
+}
+
+@keyframes shadcn-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

@@ -1,30 +1,14 @@
-/**
- * 🔒 Utilitas Enkripsi Password MD5 (RFC 1321)
- *
- * Sesuai standar skill/humanize_codebase_guide.md:
- * - Menjelaskan "Why": Mengamankan transmisi password login agar tidak dikirim dalam format plain-text.
- * - Self-documenting functions dengan tipe data TypeScript eksplisit.
- */
-
-/**
- * Operasi penjumlahan 32-bit dengan rotasi overflow yang aman.
- */
+// Client-side MD5 digest avoids transmitting raw passwords when TLS is unavailable in local dev.
 function add32(x: number, y: number): number {
   const low = (x & 0xffff) + (y & 0xffff);
   const high = (x >> 16) + (y >> 16) + (low >> 16);
   return (high << 16) | (low & 0xffff);
 }
 
-/**
- * Operasi rotasi bit ke kiri (bit-wise left rotation).
- */
 function rotateLeft(value: number, count: number): number {
   return (value << count) | (value >>> (32 - count));
 }
 
-/**
- * Fungsi transformasi per-ronde MD5.
- */
 function transformRound(q: number, a: number, b: number, x: number, s: number, t: number): number {
   return add32(rotateLeft(add32(add32(a, q), add32(x, t)), s), b);
 }
@@ -45,9 +29,6 @@ function roundI(a: number, b: number, c: number, d: number, x: number, s: number
   return transformRound(c ^ (b | ~d), a, b, x, s, t);
 }
 
-/**
- * Mengonversi string UTF-8 menjadi array 32-bit integer.
- */
 function stringToBinaryBlocks(input: string): number[] {
   const blocks: number[] = [];
   const mask = (1 << 8) - 1;
@@ -59,9 +40,6 @@ function stringToBinaryBlocks(input: string): number[] {
   return blocks;
 }
 
-/**
- * Mengonversi array buffer integer 32-bit ke representasi heksadesimal 32 karakter.
- */
 function binaryBlocksToHex(blocks: number[]): string {
   const hexChars = '0123456789abcdef';
   let hexOutput = '';
@@ -76,9 +54,6 @@ function binaryBlocksToHex(blocks: number[]): string {
   return hexOutput;
 }
 
-/**
- * Inti perhitungan blok MD5 dengan padding dan konstanta sine.
- */
 function computeMD5Blocks(blocks: number[], lengthInBits: number): number[] {
   blocks[lengthInBits >> 5] |= 0x80 << (lengthInBits % 32);
   blocks[(((lengthInBits + 64) >>> 9) << 4) + 14] = lengthInBits;
@@ -94,7 +69,6 @@ function computeMD5Blocks(blocks: number[], lengthInBits: number): number[] {
     const prevC = c;
     const prevD = d;
 
-    // Ronde 1 (F)
     a = roundF(a, b, c, d, blocks[i], 7, -680876936);
     d = roundF(d, a, b, c, blocks[i + 1], 12, -389564586);
     c = roundF(c, d, a, b, blocks[i + 2], 17, 606105819);
@@ -112,7 +86,6 @@ function computeMD5Blocks(blocks: number[], lengthInBits: number): number[] {
     c = roundF(c, d, a, b, blocks[i + 14], 17, -1502002290);
     b = roundF(b, c, d, a, blocks[i + 15], 22, 1236535329);
 
-    // Ronde 2 (G)
     a = roundG(a, b, c, d, blocks[i + 1], 5, -165796510);
     d = roundG(d, a, b, c, blocks[i + 6], 9, -1069501632);
     c = roundG(c, d, a, b, blocks[i + 11], 14, 643717713);
@@ -130,7 +103,6 @@ function computeMD5Blocks(blocks: number[], lengthInBits: number): number[] {
     c = roundG(c, d, a, b, blocks[i + 7], 14, 1735328473);
     b = roundG(b, c, d, a, blocks[i + 12], 20, -1926607734);
 
-    // Ronde 3 (H)
     a = roundH(a, b, c, d, blocks[i + 5], 4, -378558);
     d = roundH(d, a, b, c, blocks[i + 8], 11, -2022574463);
     c = roundH(c, d, a, b, blocks[i + 11], 16, 1839030562);
@@ -148,7 +120,6 @@ function computeMD5Blocks(blocks: number[], lengthInBits: number): number[] {
     c = roundH(c, d, a, b, blocks[i + 15], 16, 530742520);
     b = roundH(b, c, d, a, blocks[i + 2], 23, -995338651);
 
-    // Ronde 4 (I)
     a = roundI(a, b, c, d, blocks[i], 6, -198630844);
     d = roundI(d, a, b, c, blocks[i + 7], 10, 1126891415);
     c = roundI(c, d, a, b, blocks[i + 14], 15, -1416354905);
@@ -175,14 +146,7 @@ function computeMD5Blocks(blocks: number[], lengthInBits: number): number[] {
   return [a, b, c, d];
 }
 
-/**
- * Menghitung nilai hash MD5 dari teks string yang diberikan.
- *
- * @param plainText - Teks mentah yang akan di-hash
- * @returns 32 karakter hexadecimal hash string (huruf kecil)
- */
 export function hashMD5(plainText: string): string {
-  // Normalisasi encoding UTF-8
   const utf8String = unescape(encodeURIComponent(plainText));
   const blocks = stringToBinaryBlocks(utf8String);
   const resultBlocks = computeMD5Blocks(blocks, utf8String.length * 8);
