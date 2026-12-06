@@ -1,18 +1,25 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
 import { transaksiService, Transaksi } from '../../services/api';
+import { useDialogA11y } from '../../composables/useDialogA11y';
 
 const list = ref<Transaksi[]>([]);
 const isLoading = ref(true);
+const fetchError = ref('');
+const actionError = ref('');
+
 const showModal = ref(false);
+const modalRef = ref<HTMLElement | null>(null);
 const isSubmitting = ref(false);
 const errorMessage = ref('');
 const deletingId = ref<string | null>(null);
 const editingId = ref<string | null>(null);
 
-// Radio button: 'debit' | 'kredit'
+const confirmTarget = ref<Transaksi | null>(null);
+const confirmDialogRef = ref<HTMLElement | null>(null);
+const isConfirmOpen = ref(false);
+
 const tipeTransaksi = ref<'debit' | 'kredit'>('debit');
-// Nominal absolut yang diinput user (selalu positif)
 const nominalInput = ref<number | string>('');
 
 const emptyForm = () => ({
@@ -24,6 +31,20 @@ const emptyForm = () => ({
 
 const form = ref(emptyForm());
 
+const closeModal = () => {
+  if (isSubmitting.value) return;
+  showModal.value = false;
+};
+
+const closeConfirm = () => {
+  if (deletingId.value !== null) return;
+  isConfirmOpen.value = false;
+  confirmTarget.value = null;
+};
+
+useDialogA11y(showModal, closeModal, modalRef);
+useDialogA11y(isConfirmOpen, closeConfirm, confirmDialogRef);
+
 const formatRupiah = (value: number | string) => {
   const n = Number(value);
   if (Number.isNaN(n)) return String(value || '-');
@@ -34,10 +55,8 @@ const formatRupiah = (value: number | string) => {
   }).format(n);
 };
 
-// Deteksi apakah nilai adalah kredit (negatif)
 const isKredit = (value: number | string) => Number(value) < 0;
 
-// Computed totals
 const totalDebit = computed(() =>
   list.value.reduce((sum, item) => {
     const val = Number(item.Kredit_Debit ?? 0);
@@ -52,14 +71,12 @@ const totalKredit = computed(() =>
 );
 const totalKeseluruhan = computed(() => totalDebit.value - totalKredit.value);
 
-// Saat tipe berubah, update Kredit_Debit di form
 const onTipeChange = () => {
   if (nominalInput.value === '' || nominalInput.value === null) return;
   const abs = Math.abs(Number(nominalInput.value));
   form.value.Kredit_Debit = tipeTransaksi.value === 'kredit' ? -abs : abs;
 };
 
-// Saat nominal berubah, update Kredit_Debit di form
 const onNominalChange = () => {
   const abs = Math.abs(Number(nominalInput.value));
   form.value.Kredit_Debit = tipeTransaksi.value === 'kredit' ? -abs : abs;
@@ -67,10 +84,12 @@ const onNominalChange = () => {
 
 const fetchTransaksi = async () => {
   isLoading.value = true;
+  fetchError.value = '';
   try {
     list.value = await transaksiService.getTransaksi();
   } catch (error) {
     console.error('Gagal memuat data transaksi:', error);
+    fetchError.value = 'Gagal memuat data transaksi. Periksa koneksi lalu coba lagi.';
   } finally {
     isLoading.value = false;
   }
@@ -101,11 +120,6 @@ const openEditModal = (item: Transaksi) => {
   showModal.value = true;
 };
 
-const closeModal = () => {
-  if (isSubmitting.value) return;
-  showModal.value = false;
-};
-
 const handleSubmit = async () => {
   if (!form.value.Keterangan.trim()) {
     errorMessage.value = 'Keterangan tidak boleh kosong!';
@@ -116,7 +130,6 @@ const handleSubmit = async () => {
     return;
   }
 
-  // Pastikan Kredit_Debit sudah ter-update
   const abs = Math.abs(Number(nominalInput.value));
   form.value.Kredit_Debit = tipeTransaksi.value === 'kredit' ? -abs : abs;
 
@@ -144,6 +157,7 @@ const handleSubmit = async () => {
     }
 
     await fetchTransaksi();
+    isSubmitting.value = false;
     closeModal();
   } catch (error: any) {
     console.error('Error saat menyimpan transaksi:', error);
@@ -153,22 +167,31 @@ const handleSubmit = async () => {
   }
 };
 
-const handleDelete = async (item: Transaksi) => {
+const askDelete = (item: Transaksi) => {
   if (!item.id_transaksi) return;
-  const confirmDelete = window.confirm(`Hapus transaksi "${item.Keterangan}"?`);
-  if (!confirmDelete) return;
+  actionError.value = '';
+  confirmTarget.value = item;
+  isConfirmOpen.value = true;
+};
+
+const confirmDelete = async () => {
+  const item = confirmTarget.value;
+  if (!item?.id_transaksi) return;
 
   deletingId.value = String(item.id_transaksi);
+  actionError.value = '';
   try {
     const res = await transaksiService.deleteTransaksi(String(item.id_transaksi));
     if (res && res.status === 'error') {
-      alert(res.message || 'Gagal menghapus transaksi');
+      actionError.value = res.message || 'Gagal menghapus transaksi.';
       return;
     }
     list.value = list.value.filter((row) => row.id_transaksi !== item.id_transaksi);
+    deletingId.value = null;
+    closeConfirm();
   } catch (error) {
     console.error('Gagal menghapus transaksi:', error);
-    alert('Terjadi kesalahan saat menghapus transaksi.');
+    actionError.value = 'Terjadi kesalahan saat menghapus transaksi.';
   } finally {
     deletingId.value = null;
   }
@@ -180,38 +203,44 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="card border-0 rounded-4 shadow-sm p-3 p-sm-4 bg-white">
-    <!-- Header -->
-    <div class="d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-3 mb-4 pb-2 border-bottom">
+  <div class="shadcn-card p-3 p-sm-4">
+    <div class="d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-3 mb-4 pb-3 border-bottom">
       <div>
-        <h4 class="fw-bold mb-1 text-dark">
-          <i class="bi bi-wallet2 text-warning me-2"></i>Tabungan
-        </h4>
-        <p class="text-muted small mb-0">Catatan Transaksi Pemasukan dan Pengeluaran</p>
+        <h2 class="h4 fw-bold mb-1 text-dark">
+          <i class="bi bi-wallet2 text-primary me-2" aria-hidden="true"></i>Tabungan
+        </h2>
+        <p class="text-secondary small mb-0">Catatan Transaksi Pemasukan dan Pengeluaran</p>
       </div>
       <button
-        class="btn btn-sm btn-primary rounded-pill px-3 fw-semibold shadow-sm transaksi-add-btn"
+        type="button"
+        class="btn btn-sm btn-primary px-3 transaksi-add-btn"
         @click="openCreateModal"
       >
-        <i class="bi bi-plus-lg me-1"></i> Catat Pengeluaran
+        <i class="bi bi-plus-lg me-1" aria-hidden="true"></i> Catat Transaksi
       </button>
     </div>
 
-    <!-- Loading State -->
-    <div v-if="isLoading" class="text-center py-5 text-muted">
+    <div v-if="actionError" class="alert alert-danger py-2 px-3 small d-flex justify-content-between align-items-center gap-2 mb-3" role="alert">
+      <span>{{ actionError }}</span>
+      <button type="button" class="btn-close" aria-label="Tutup pesan error" @click="actionError = ''"></button>
+    </div>
+
+    <div v-if="isLoading" class="text-center py-5 text-secondary">
       <div class="spinner-border spinner-border-sm text-primary mb-2" role="status"></div>
       <p class="small mb-0">Memuat data transaksi...</p>
     </div>
 
-    <!-- Empty State -->
-    <div v-else-if="list.length === 0" class="text-center py-5 text-muted">
-      <i class="bi bi-receipt fs-1 d-block mb-2 text-secondary"></i>
+    <div v-else-if="fetchError" class="alert alert-danger py-3 px-3 small d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-2" role="alert">
+      <span><i class="bi bi-exclamation-triangle-fill me-2" aria-hidden="true"></i>{{ fetchError }}</span>
+      <button type="button" class="btn btn-sm btn-shadcn-outline" @click="fetchTransaksi">Coba Lagi</button>
+    </div>
+
+    <div v-else-if="list.length === 0" class="text-center py-5 text-secondary">
+      <i class="bi bi-receipt fs-1 d-block mb-2 text-secondary" aria-hidden="true"></i>
       <p class="mb-0 fw-medium">Belum ada transaksi yang tersimpan.</p>
     </div>
 
-    <!-- Data List -->
     <div v-else>
-      <!-- Mobile List View (d-md-none): satu baris per transaksi -->
       <div class="d-md-none d-flex flex-column gap-2">
         <div class="trx-list">
           <div
@@ -219,69 +248,66 @@ onMounted(() => {
             :key="item.id_transaksi"
             class="trx-row"
           >
-            <!-- Ikon tipe -->
             <div
               class="trx-icon flex-shrink-0"
-              :class="isKredit(item.Kredit_Debit) ? 'trx-out' : 'trx-in'"
+              :class="isKredit(item.Kredit_Debit) ? 'shadcn-badge-danger' : 'shadcn-badge-success'"
             >
               <i
                 class="bi"
                 :class="isKredit(item.Kredit_Debit) ? 'bi-arrow-up-right' : 'bi-arrow-down-left'"
+                aria-hidden="true"
               ></i>
             </div>
 
-            <!-- Tengah: keterangan + meta sebaris -->
             <div class="trx-main">
-              <div class="trx-title">{{ item.Keterangan || '—' }}</div>
+              <div class="trx-title">{{ item.Keterangan || '-' }}</div>
               <div class="trx-meta">
-                <span class="trx-date">{{ item.tanggal || '-' }}</span>
+                <span>{{ item.tanggal || '-' }}</span>
                 <span class="trx-dot">•</span>
-                <span class="trx-cat">{{ item.Kategori || '-' }}</span>
+                <span>{{ item.Kategori || '-' }}</span>
               </div>
             </div>
 
-            <!-- Kanan: nominal + aksi ikon -->
             <div class="trx-side flex-shrink-0">
               <div
                 class="trx-amount"
                 :class="isKredit(item.Kredit_Debit) ? 'text-danger' : 'text-success'"
-              >{{ (isKredit(item.Kredit_Debit) ? '−' : '+') + formatRupiah(Math.abs(Number(item.Kredit_Debit))) }}</div>
+              >{{ (isKredit(item.Kredit_Debit) ? '-' : '+') + formatRupiah(Math.abs(Number(item.Kredit_Debit))) }}</div>
               <div class="trx-actions">
                 <button
                   type="button"
-                  class="trx-btn trx-btn-edit"
+                  class="btn btn-outline-primary btn-icon-touch"
                   title="Ubah"
                   aria-label="Ubah transaksi"
                   @click="openEditModal(item)"
                 >
-                  <i class="bi bi-pencil"></i>
+                  <i class="bi bi-pencil" aria-hidden="true"></i>
                 </button>
                 <button
                   type="button"
-                  class="trx-btn trx-btn-delete"
+                  class="btn btn-outline-danger btn-icon-touch"
                   title="Hapus"
                   aria-label="Hapus transaksi"
                   :disabled="deletingId === String(item.id_transaksi)"
-                  @click="handleDelete(item)"
+                  @click="askDelete(item)"
                 >
                   <span v-if="deletingId === String(item.id_transaksi)" class="spinner-border spinner-border-sm" role="status"></span>
-                  <i v-else class="bi bi-trash3"></i>
+                  <i v-else class="bi bi-trash3" aria-hidden="true"></i>
                 </button>
               </div>
             </div>
           </div>
         </div>
 
-        <!-- Mobile Totals Card -->
-        <div class="rounded-3 border shadow-sm overflow-hidden mt-1">
-          <div class="bg-light px-3 py-2 small fw-bold text-muted text-uppercase border-bottom">Ringkasan</div>
+        <div class="shadcn-card overflow-hidden mt-1">
+          <div class="bg-light px-3 py-2 small fw-bold text-secondary text-uppercase border-bottom">Ringkasan</div>
           <div class="p-3 d-flex flex-column gap-2">
             <div class="d-flex justify-content-between align-items-center">
-              <span class="small text-muted">Total Debit</span>
+              <span class="small text-secondary">Total Debit</span>
               <span class="fw-bold text-success">{{ formatRupiah(totalDebit) }}</span>
             </div>
             <div class="d-flex justify-content-between align-items-center">
-              <span class="small text-muted">Total Kredit</span>
+              <span class="small text-secondary">Total Kredit</span>
               <span class="fw-bold text-danger">{{ formatRupiah(totalKredit) }}</span>
             </div>
             <div class="d-flex justify-content-between align-items-center border-top pt-2 mt-1">
@@ -294,11 +320,10 @@ onMounted(() => {
         </div>
       </div>
 
-      <!-- Desktop Table View (d-none d-md-block) -->
-      <div class="table-responsive d-none d-md-block">
-        <table class="table table-hover align-middle mb-0">
-          <thead class="table-light">
-            <tr class="small text-muted text-uppercase">
+      <div class="table-responsive d-none d-md-block border rounded-2">
+        <table class="table table-shadcn table-hover align-middle mb-0">
+          <thead>
+            <tr>
               <th>ID User</th>
               <th>Tanggal</th>
               <th>Keterangan</th>
@@ -310,10 +335,10 @@ onMounted(() => {
           </thead>
           <tbody>
             <tr v-for="item in list" :key="item.id_transaksi">
-              <td class="text-muted small">{{ item.id_user || '-' }}</td>
-              <td class="text-muted small">{{ item.tanggal || '-' }}</td>
+              <td class="text-secondary small">{{ item.id_user || '-' }}</td>
+              <td class="text-secondary small">{{ item.tanggal || '-' }}</td>
               <td class="fw-semibold text-dark">{{ item.Keterangan }}</td>
-              <td><span class="badge bg-light text-dark border">{{ item.Kategori || '-' }}</span></td>
+              <td><span class="shadcn-badge shadcn-badge-neutral">{{ item.Kategori || '-' }}</span></td>
               <td class="fw-bold text-success">
                 {{ !isKredit(item.Kredit_Debit) ? formatRupiah(item.Kredit_Debit) : '-' }}
               </td>
@@ -324,37 +349,37 @@ onMounted(() => {
                 <div class="d-inline-flex gap-1">
                   <button
                     type="button"
-                    class="btn btn-outline-primary btn-sm rounded-circle d-inline-flex align-items-center justify-content-center p-0"
-                    style="width: 32px; height: 32px;"
+                    class="btn btn-outline-primary btn-icon-touch"
+                    aria-label="Ubah transaksi"
                     title="Ubah"
                     @click="openEditModal(item)"
                   >
-                    <i class="bi bi-pencil"></i>
+                    <i class="bi bi-pencil" aria-hidden="true"></i>
                   </button>
                   <button
                     type="button"
-                    class="btn btn-outline-danger btn-sm rounded-circle d-inline-flex align-items-center justify-content-center p-0"
-                    style="width: 32px; height: 32px;"
+                    class="btn btn-outline-danger btn-icon-touch"
+                    aria-label="Hapus transaksi"
                     title="Hapus"
                     :disabled="deletingId === String(item.id_transaksi)"
-                    @click="handleDelete(item)"
+                    @click="askDelete(item)"
                   >
                     <span v-if="deletingId === String(item.id_transaksi)" class="spinner-border spinner-border-sm" role="status"></span>
-                    <i v-else class="bi bi-trash3"></i>
+                    <i v-else class="bi bi-trash3" aria-hidden="true"></i>
                   </button>
                 </div>
               </td>
             </tr>
           </tbody>
-          <tfoot class="table-light fw-bold border-top border-2">
+          <tfoot class="table-light fw-bold border-top">
             <tr>
-              <td colspan="4" class="text-end text-muted small pe-3">Total</td>
+              <td colspan="4" class="text-end text-secondary small pe-3">Total</td>
               <td class="text-success">{{ formatRupiah(totalDebit) }}</td>
               <td class="text-danger">{{ formatRupiah(totalKredit) }}</td>
               <td></td>
             </tr>
             <tr class="border-top">
-              <td colspan="4" class="text-end text-muted small pe-3">Keseluruhan (Saldo)</td>
+              <td colspan="4" class="text-end text-secondary small pe-3">Keseluruhan (Saldo)</td>
               <td colspan="2" :class="totalKeseluruhan >= 0 ? 'text-success' : 'text-danger'">
                 {{ formatRupiah(totalKeseluruhan) }}
               </td>
@@ -363,67 +388,76 @@ onMounted(() => {
           </tfoot>
         </table>
       </div>
-
     </div>
 
-    <!-- Modal Form Tambah / Ubah Transaksi -->
-    <div v-if="showModal" class="modal-backdrop-custom d-flex align-items-center justify-content-center">
-      <div class="modal-dialog-custom bg-white rounded-4 shadow-lg p-3 p-sm-4 w-100 mx-3" style="max-width: 500px;">
+    <div
+      v-if="showModal"
+      class="shadcn-modal-backdrop"
+      @click.self="closeModal"
+    >
+      <div
+        ref="modalRef"
+        class="shadcn-modal-dialog p-3 p-sm-4"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="trx-modal-title"
+      >
         <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
           <div class="d-flex align-items-center gap-2">
-            <div class="bg-warning-subtle text-warning p-2 rounded-circle d-flex align-items-center justify-content-center" style="width: 38px; height: 38px;">
-              <i class="bi bi-wallet2 fs-5"></i>
+            <div class="shadcn-badge shadcn-badge-primary justify-content-center flex-shrink-0" style="width: 36px; height: 36px; padding: 0;">
+              <i class="bi bi-wallet2 fs-5" aria-hidden="true"></i>
             </div>
             <div>
-              <h5 class="fw-bold mb-0 text-dark">{{ editingId ? 'Ubah Transaksi' : 'Catat Pengeluaran' }}</h5>
-              <small class="text-muted">Simpan ke sheet transaksi</small>
+              <h3 id="trx-modal-title" class="h5 fw-bold mb-0 text-dark">{{ editingId ? 'Ubah Transaksi' : 'Catat Transaksi' }}</h3>
+              <small class="text-secondary">Simpan ke catatan transaksi</small>
             </div>
           </div>
           <button
             type="button"
             class="btn-close"
-            aria-label="Close"
+            aria-label="Tutup dialog"
             :disabled="isSubmitting"
             @click="closeModal"
           ></button>
         </div>
 
-        <div v-if="errorMessage" class="alert alert-danger py-2 small d-flex align-items-center gap-2 mb-3">
-          <i class="bi bi-exclamation-triangle-fill"></i>
+        <div v-if="errorMessage" class="alert alert-danger py-2 small d-flex align-items-center gap-2 mb-3" role="alert">
+          <i class="bi bi-exclamation-triangle-fill flex-shrink-0" aria-hidden="true"></i>
           <span>{{ errorMessage }}</span>
         </div>
 
         <form @submit.prevent="handleSubmit">
           <div class="mb-3">
-            <label class="form-label fw-semibold small text-dark mb-1">Tanggal</label>
-            <input v-model="form.tanggal" type="date" class="form-control rounded-3" />
+            <label for="trx-tanggal" class="form-label fw-semibold small text-dark mb-1">Tanggal</label>
+            <input id="trx-tanggal" v-model="form.tanggal" type="date" class="form-control" />
           </div>
           <div class="mb-3">
-            <label class="form-label fw-semibold small text-dark mb-1">
+            <label for="trx-keterangan" class="form-label fw-semibold small text-dark mb-1">
               Keterangan <span class="text-danger">*</span>
             </label>
             <input
+              id="trx-keterangan"
               v-model="form.Keterangan"
               type="text"
-              class="form-control rounded-3"
+              class="form-control"
               placeholder="Contoh: DP Lokasi & Gedung"
               required
-              autofocus
             />
           </div>
           <div class="mb-3">
-            <label class="form-label fw-semibold small text-dark mb-1">Kategori</label>
+            <label for="trx-kategori" class="form-label fw-semibold small text-dark mb-1">Kategori</label>
             <input
+              id="trx-kategori"
               v-model="form.Kategori"
               type="text"
-              class="form-control rounded-3"
+              class="form-control"
               placeholder="Contoh: Lokasi, Konsumsi"
             />
           </div>
           <div class="mb-4">
-            <label class="form-label fw-semibold small text-dark mb-2">
+            <span class="form-label d-block fw-semibold small text-dark mb-2">
               Tipe Transaksi <span class="text-danger">*</span>
-            </label>
+            </span>
             <div class="d-flex gap-3">
               <div class="form-check">
                 <input
@@ -434,8 +468,8 @@ onMounted(() => {
                   value="debit"
                   @change="onTipeChange"
                 />
-                <label class="form-check-label text-success fw-semibold" for="tipe-debit">
-                  <i class="bi bi-arrow-up-circle me-1"></i>Debit
+                <label class="form-check-label text-success fw-semibold cursor-pointer" for="tipe-debit">
+                  <i class="bi bi-arrow-up-circle me-1" aria-hidden="true"></i>Debit
                 </label>
               </div>
               <div class="form-check">
@@ -447,17 +481,17 @@ onMounted(() => {
                   value="kredit"
                   @change="onTipeChange"
                 />
-                <label class="form-check-label text-danger fw-semibold" for="tipe-kredit">
-                  <i class="bi bi-arrow-down-circle me-1"></i>Kredit
+                <label class="form-check-label text-danger fw-semibold cursor-pointer" for="tipe-kredit">
+                  <i class="bi bi-arrow-down-circle me-1" aria-hidden="true"></i>Kredit
                 </label>
               </div>
             </div>
           </div>
           <div class="mb-4">
-            <label class="form-label fw-semibold small text-dark mb-1">
+            <label for="trx-nominal" class="form-label fw-semibold small text-dark mb-1">
               Nominal <span class="text-danger">*</span>
-              <span class="text-muted fw-normal ms-1 small">
-                ({{ tipeTransaksi === 'kredit' ? 'Kredit: akan disimpan sebagai nilai negatif (-)' : 'Debit: nilai positif' }})
+              <span class="text-secondary fw-normal ms-1 small">
+                ({{ tipeTransaksi === 'kredit' ? 'Kredit: disimpan sebagai nilai negatif (-)' : 'Debit: nilai positif' }})
               </span>
             </label>
             <div class="input-group">
@@ -466,9 +500,10 @@ onMounted(() => {
                 :class="tipeTransaksi === 'kredit' ? 'text-danger bg-danger-subtle border-danger' : 'text-success bg-success-subtle border-success'"
               >{{ tipeTransaksi === 'kredit' ? '-' : '+' }}</span>
               <input
+                id="trx-nominal"
                 v-model="nominalInput"
                 type="number"
-                class="form-control rounded-end-3"
+                class="form-control"
                 placeholder="15000000"
                 min="0"
                 required
@@ -476,10 +511,10 @@ onMounted(() => {
               />
             </div>
           </div>
-          <div class="d-flex flex-column-reverse flex-sm-row justify-content-end gap-2 pt-2 border-top">
+          <div class="d-flex flex-column-reverse flex-sm-row justify-content-end gap-2 pt-3 border-top">
             <button
               type="button"
-              class="btn btn-light rounded-pill px-3 px-sm-4 fw-semibold text-muted"
+              class="btn btn-shadcn-outline px-4 py-2"
               :disabled="isSubmitting"
               @click="closeModal"
             >
@@ -487,67 +522,74 @@ onMounted(() => {
             </button>
             <button
               type="submit"
-              class="btn btn-primary rounded-pill px-3 px-sm-4 fw-semibold shadow-sm"
+              class="btn btn-primary px-4 py-2"
               :disabled="isSubmitting"
             >
               <span v-if="isSubmitting" class="spinner-border spinner-border-sm me-1" role="status"></span>
-              <span v-else><i class="bi bi-save me-1"></i> Simpan</span>
+              <span v-else><i class="bi bi-save me-1" aria-hidden="true"></i> Simpan</span>
             </button>
           </div>
         </form>
+      </div>
+    </div>
+
+    <div
+      v-if="isConfirmOpen && confirmTarget"
+      class="shadcn-modal-backdrop"
+      @click.self="closeConfirm"
+    >
+      <div
+        ref="confirmDialogRef"
+        class="shadcn-modal-dialog p-3 p-sm-4"
+        style="max-width: 420px;"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="trx-confirm-title"
+      >
+        <h3 id="trx-confirm-title" class="h5 fw-bold text-dark mb-2">Hapus Transaksi?</h3>
+        <p class="small text-secondary mb-4">
+          Transaksi <strong>"{{ confirmTarget.Keterangan }}"</strong> akan dihapus permanen dari catatan keuangan Anda.
+        </p>
+        <div class="d-flex flex-column-reverse flex-sm-row justify-content-end gap-2">
+          <button
+            type="button"
+            class="btn btn-shadcn-outline px-3 py-2"
+            :disabled="deletingId !== null"
+            @click="closeConfirm"
+          >
+            Batal
+          </button>
+          <button
+            type="button"
+            class="btn btn-danger px-3 py-2"
+            :disabled="deletingId !== null"
+            @click="confirmDelete"
+          >
+            <span v-if="deletingId !== null" class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+            Hapus Transaksi
+          </button>
+        </div>
       </div>
     </div>
   </div>
 </template>
 
 <style scoped>
-.cursor-pointer {
-  cursor: pointer;
-}
-
-.modal-backdrop-custom {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100vw;
-  height: 100vh;
-  background-color: rgba(0, 0, 0, 0.45);
-  backdrop-filter: blur(4px);
-  z-index: 1050;
-  animation: fadeIn 0.2s ease-in-out;
-  padding: 1rem;
-  overflow-y: auto;
-}
-
-.modal-dialog-custom {
-  animation: slideDown 0.25s ease-out;
-  max-height: calc(100vh - 2rem);
-  max-height: calc(100dvh - 2rem);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
-}
-
 .form-control {
-  min-height: 48px;
+  min-height: 44px;
   font-size: 16px;
 }
 
 .input-group .form-control {
-  min-height: 48px;
-}
-
-.d-md-none .btn {
   min-height: 44px;
 }
 
-/* ===== Mobile list: satu baris per transaksi ===== */
 .trx-list {
   display: flex;
   flex-direction: column;
-  background: #fff;
-  border: 1px solid #e9ecef;
-  border-radius: 0.9rem;
+  background: #ffffff;
+  border: 1px solid var(--shadcn-border);
+  border-radius: 0.5rem;
   overflow: hidden;
 }
 
@@ -556,31 +598,19 @@ onMounted(() => {
   align-items: center;
   gap: 0.65rem;
   padding: 0.7rem 0.8rem;
-  background: #fff;
+  background: #ffffff;
 }
 
 .trx-row + .trx-row {
-  border-top: 1px solid #f1f3f5;
+  border-top: 1px solid #f4f4f5;
 }
 
 .trx-icon {
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
   justify-content: center;
   font-size: 1rem;
-}
-
-.trx-in {
-  background: var(--bs-success-bg-subtle, #d1e7dd);
-  color: var(--bs-success, #198754);
-}
-
-.trx-out {
-  background: var(--bs-danger-bg-subtle, #f8d7da);
-  color: var(--bs-danger, #dc3545);
 }
 
 .trx-main {
@@ -590,7 +620,7 @@ onMounted(() => {
 
 .trx-title {
   font-weight: 700;
-  color: #212529;
+  color: #18181b;
   font-size: 0.88rem;
   line-height: 1.3;
   white-space: nowrap;
@@ -600,7 +630,7 @@ onMounted(() => {
 
 .trx-meta {
   font-size: 0.74rem;
-  color: #6c757d;
+  color: #52525b;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -609,7 +639,6 @@ onMounted(() => {
 
 .trx-dot {
   margin: 0 0.3rem;
-  opacity: 0.6;
 }
 
 .trx-side {
@@ -617,47 +646,18 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 0.3rem;
+  gap: 0.35rem;
 }
 
 .trx-amount {
-  font-weight: 800;
+  font-weight: 700;
   font-size: 0.85rem;
   white-space: nowrap;
 }
 
 .trx-actions {
   display: flex;
-  gap: 0.25rem;
-}
-
-.trx-btn {
-  width: 32px;
-  height: 32px;
-  min-height: 32px;
-  border-radius: 50%;
-  border: 1px solid #dee2e6;
-  background: #fff;
-  color: #6c757d;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.8rem;
-  padding: 0;
-}
-
-.trx-btn-edit {
-  color: var(--bs-primary, #0d6efd);
-  border-color: #cfe2ff;
-}
-
-.trx-btn-delete {
-  color: var(--bs-danger, #dc3545);
-  border-color: #f5c2c7;
-}
-
-.trx-btn:active {
-  transform: scale(0.94);
+  gap: 0.35rem;
 }
 
 .form-check-input {
@@ -665,49 +665,11 @@ onMounted(() => {
   height: 20px;
 }
 
-@keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-@keyframes slideDown {
-  from {
-    opacity: 0;
-    transform: translateY(-20px) scale(0.98);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-/* HP: tombol catat full-width + modal jadi bottom-sheet */
 @media (max-width: 575.98px) {
   .transaksi-add-btn {
     width: 100%;
     min-height: 44px;
     font-size: 0.9rem;
-  }
-
-  .modal-backdrop-custom {
-    padding: 0;
-    align-items: flex-end !important;
-  }
-
-  .modal-dialog-custom {
-    margin: 0 !important;
-    max-width: 100% !important;
-    width: 100% !important;
-    border-bottom-left-radius: 0 !important;
-    border-bottom-right-radius: 0 !important;
-    border-top-left-radius: 1.25rem !important;
-    border-top-right-radius: 1.25rem !important;
-    max-height: calc(100vh - 3rem);
-    max-height: calc(100dvh - 3rem);
-  }
-
-  .modal-dialog-custom .btn {
-    min-height: 48px;
   }
 }
 </style>

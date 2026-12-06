@@ -32,8 +32,13 @@ export interface User {
     username: string;
 }
 
+export interface LoginCredentials {
+    username: string;
+    password: string;
+}
+
 export const authService = {
-    async login(credentials: { username: string; password: string }) {
+    async login(credentials: LoginCredentials) {
         const response = await Api.post('', JSON.stringify({
             action: 'login',
             username: credentials.username,
@@ -75,9 +80,6 @@ export const authService = {
     }
 };
 
-// ========================================================
-// 1. Tipe Data & Service untuk Rencana
-// ========================================================
 export interface RencanaItem {
     id: string | number;
     id_user?: string | number;
@@ -87,7 +89,6 @@ export interface RencanaItem {
 }
 
 export const rencanaService = {
-    // A. Ambil data rencana terpisah per id_user dengan normalisasi & fallback otomatis
     async getRencana(idUser?: string | number): Promise<RencanaItem[]> {
         const user = authService.getUser();
         const uid = idUser ?? user?.id_user;
@@ -114,7 +115,6 @@ export const rencanaService = {
             return [];
         };
 
-        // 1. Ambil data rencana via POST action
         try {
             const response = await Api.post('', JSON.stringify({
                 action: 'getRencana',
@@ -131,7 +131,7 @@ export const rencanaService = {
             console.warn('POST getRencana error, mencoba fallback GET...', e);
         }
 
-        // 2. Fallback via GET parameter
+        // Legacy Apps Script deployments may reject POST bodies; fall back to GET.
         try {
             const response = await Api.get('', {
                 params: uid ? { id_user: uid } : {}
@@ -144,8 +144,7 @@ export const rencanaService = {
             console.warn('GET getRencana error:', err);
         }
 
-        // 3. Jika filtering backend mengembalikan array kosong (misal format ID akun berbeda / data legacy),
-        // ambil semua rencana dan saring secara cerdas di sisi client
+        // Legacy rows may store username or omit id_user, so retry unfiltered and match client-side.
         try {
             const fallbackResponse = await Api.post('', JSON.stringify({
                 action: 'getRencana'
@@ -160,7 +159,6 @@ export const rencanaService = {
 
                 const matched = allList.filter(item => {
                     const itemUid = String(item.id_user || '').trim().toLowerCase();
-                    // Cocok dengan ID akun, username, atau data lama tanpa id_user
                     return itemUid === uidStr || (unameStr && itemUid === unameStr) || itemUid === '';
                 });
 
@@ -171,7 +169,6 @@ export const rencanaService = {
         return [];
     },
 
-    // B. Tambah tugas rencana baru (POST) dengan id_user
     async addRencana(payload: { TugasRencana: string; tgl_deadline?: string; id_user?: string | number }) {
         const uid = payload.id_user ?? authService.getUser()?.id_user;
         const response = await Api.post('', JSON.stringify({
@@ -185,7 +182,6 @@ export const rencanaService = {
         return response.data;
     },
 
-    // C. Update status selesai / pending (POST)
     async updateStatusRencana(id: string | number, status: 'selesai' | 'pending') {
         const response = await Api.post('', JSON.stringify({
             action: 'updateStatusRencana',
@@ -197,7 +193,6 @@ export const rencanaService = {
         return response.data;
     },
 
-    // D. Hapus tugas rencana (POST)
     async deleteRencana(id: string | number) {
         const response = await Api.post('', JSON.stringify({
             action: 'deleteRencana',
@@ -209,9 +204,6 @@ export const rencanaService = {
     }
 };
 
-// ========================================================
-// 2. Tipe Data & Service untuk Transaksi
-// ========================================================
 export interface Transaksi {
     id_transaksi?: string;
     id_user?: string | number;
@@ -269,9 +261,6 @@ export const transaksiService = {
     }
 };
 
-// ========================================================
-// 3. Tipe Data & Service untuk Tamu
-// ========================================================
 export interface Tamu {
     id?: string;
     id_user?: string | number;
@@ -329,9 +318,6 @@ export const TamuServices = {
     }
 };
 
-// ========================================================
-// 4. Tipe Data & Service untuk Pengantin / Akun
-// ========================================================
 export interface Pengantin {
     id?: string;
     id_user?: string | number;
