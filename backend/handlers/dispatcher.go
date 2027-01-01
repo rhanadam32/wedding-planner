@@ -25,6 +25,13 @@ func Dispatcher(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			SendJSON(w, http.StatusOK, models.APIResponse{Status: "success", Data: data})
+		case "getTargetTabungan":
+			data, err := FetchTargetTabungan(idUser)
+			if err != nil {
+				SendJSON(w, http.StatusOK, models.APIResponse{Status: "error", Message: err.Error()})
+				return
+			}
+			SendJSON(w, http.StatusOK, models.APIResponse{Status: "success", Data: data})
 		case "getTamu":
 			data, err := FetchTamu(idUser)
 			if err != nil {
@@ -236,6 +243,29 @@ func Dispatcher(w http.ResponseWriter, r *http.Request) {
 		SendJSON(w, http.StatusOK, models.APIResponse{
 			Status:  "success",
 			Message: "Transaksi berhasil dihapus",
+		})
+
+	case "getTargetTabungan":
+		idUser := ParseInt64(payload["id_user"])
+		data, err := FetchTargetTabungan(idUser)
+		if err != nil {
+			SendJSON(w, http.StatusOK, models.APIResponse{Status: "error", Message: err.Error()})
+			return
+		}
+		SendJSON(w, http.StatusOK, models.APIResponse{Status: "success", Data: data})
+
+	case "saveTargetTabungan":
+		idUser := ParseInt64(payload["id_user"])
+		target := ParseFloat64(payload["target_tabungan"])
+		saved, err := SaveTargetTabungan(idUser, target)
+		if err != nil {
+			SendJSON(w, http.StatusOK, models.APIResponse{Status: "error", Message: err.Error()})
+			return
+		}
+		SendJSON(w, http.StatusOK, models.APIResponse{
+			Status:  "success",
+			Message: "Target tabungan berhasil disimpan",
+			Data:    saved,
 		})
 
 	// ================= TAMU =================

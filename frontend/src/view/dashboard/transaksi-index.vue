@@ -19,6 +19,10 @@ const confirmTarget = ref<Transaksi | null>(null);
 const confirmDialogRef = ref<HTMLElement | null>(null);
 const isConfirmOpen = ref(false);
 
+const targetTabungan = ref(0);
+const isLoadingGoal = ref(true);
+const goalError = ref('');
+
 const tipeTransaksi = ref<'debit' | 'kredit'>('debit');
 const nominalInput = ref<number | string>('');
 
@@ -55,7 +59,25 @@ const formatRupiah = (value: number | string) => {
   }).format(n);
 };
 
+const formatPersen = (value: number) => {
+  if (!Number.isFinite(value) || value <= 0) return '0%';
+  if (value >= 100) return `${Math.round(value)}%`;
+  return value < 10 ? `${Number(value.toFixed(1))}%` : `${Math.round(value)}%`;
+};
+
 const isKredit = (value: number | string) => Number(value) < 0;
+
+// Sort newest to oldest by tanggal, with empty dates last and id_transaksi as tie-breaker.
+const sortedList = computed(() => {
+  return [...list.value].sort((a, b) => {
+    const tglA = (a.tanggal || '').trim();
+    const tglB = (b.tanggal || '').trim();
+    if (tglA && !tglB) return -1;
+    if (!tglA && tglB) return 1;
+    if (tglA !== tglB) return tglB.localeCompare(tglA);
+    return Number(b.id_transaksi || 0) - Number(a.id_transaksi || 0);
+  });
+});
 
 const totalDebit = computed(() =>
   list.value.reduce((sum, item) => {
@@ -70,6 +92,16 @@ const totalKredit = computed(() =>
   }, 0)
 );
 const totalKeseluruhan = computed(() => totalDebit.value - totalKredit.value);
+
+const goalPercentRaw = computed(() => {
+  if (targetTabungan.value <= 0) return 0;
+  return Math.max(0, (totalKeseluruhan.value / targetTabungan.value) * 100);
+});
+
+const goalBarWidth = computed(() => `${Math.min(100, goalPercentRaw.value)}%`);
+const goalPercentLabel = computed(() => formatPersen(goalPercentRaw.value));
+const isGoalReached = computed(() => targetTabungan.value > 0 && totalKeseluruhan.value >= targetTabungan.value);
+const goalDifference = computed(() => targetTabungan.value - totalKeseluruhan.value);
 
 const onTipeChange = () => {
   if (nominalInput.value === '' || nominalInput.value === null) return;
@@ -92,6 +124,20 @@ const fetchTransaksi = async () => {
     fetchError.value = 'Gagal memuat data transaksi. Periksa koneksi lalu coba lagi.';
   } finally {
     isLoading.value = false;
+  }
+};
+
+const fetchGoal = async () => {
+  isLoadingGoal.value = true;
+  goalError.value = '';
+  try {
+    targetTabungan.value = await transaksiService.getTargetTabungan();
+  } catch (error: any) {
+    console.error('Gagal memuat target tabungan:', error);
+    const detail = error?.message ? ` (${error.message})` : '';
+    goalError.value = `Gagal memuat target tabungan${detail}.`;
+  } finally {
+    isLoadingGoal.value = false;
   }
 };
 
@@ -199,6 +245,7 @@ const confirmDelete = async () => {
 
 onMounted(() => {
   fetchTransaksi();
+  fetchGoal();
 });
 </script>
 
@@ -225,6 +272,109 @@ onMounted(() => {
       <button type="button" class="btn-close" aria-label="Tutup pesan error" @click="actionError = ''"></button>
     </div>
 
+    <section class="goal-card p-3 p-sm-4 mb-4" aria-label="Target tabungan">
+      <div v-if="isLoadingGoal" class="d-flex align-items-center gap-2 text-secondary small py-1">
+        <div class="spinner-border spinner-border-sm text-primary" role="status" aria-hidden="true"></div>
+        <span>Memuat target tabungan...</span>
+      </div>
+
+      <div v-else-if="goalError" class="d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-3" role="alert">
+        <span class="text-danger small"><i class="bi bi-exclamation-triangle-fill me-2" aria-hidden="true"></i>{{ goalError }}</span>
+        <div class="d-flex flex-column flex-sm-row gap-2 w-100 w-sm-auto justify-content-sm-end">
+          <button type="button" class="btn btn-sm btn-shadcn-outline goal-action-btn" @click="fetchGoal">Coba Lagi</button>
+          <router-link to="/dashboard/akun" class="btn btn-sm btn-outline-primary goal-action-btn d-inline-flex align-items-center justify-content-center">
+            <i class="bi bi-gear me-1" aria-hidden="true"></i> Atur di Akun
+          </router-link>
+        </div>
+      </div>
+
+      <div v-else-if="targetTabungan <= 0" class="d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-3">
+        <div>
+          <div class="d-flex align-items-center gap-2 mb-1">
+            <i class="bi bi-bullseye text-primary" aria-hidden="true"></i>
+            <h3 class="h6 fw-bold mb-0 text-dark">Target Tabungan</h3>
+          </div>
+          <p class="text-secondary small mb-0">
+            Saldo saat ini <strong class="text-dark">{{ formatRupiah(totalKeseluruhan) }}</strong>. Atur target tabungan di menu Akun untuk memantau persentase tabungan pernikahan.
+          </p>
+        </div>
+        <router-link
+          to="/dashboard/akun"
+          class="btn btn-sm btn-outline-primary px-3 goal-action-btn flex-shrink-0 d-inline-flex align-items-center justify-content-center"
+        >
+          <i class="bi bi-gear me-1" aria-hidden="true"></i> Atur di Akun
+        </router-link>
+      </div>
+
+      <div v-else>
+        <div class="d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-2 mb-3">
+          <div>
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+              <i class="bi bi-bullseye text-primary" aria-hidden="true"></i>
+              <h3 class="h6 fw-bold mb-0 text-dark">Target Tabungan</h3>
+              <span v-if="isGoalReached" class="shadcn-badge shadcn-badge-success">
+                <i class="bi bi-check-circle-fill" aria-hidden="true"></i> Tercapai
+              </span>
+            </div>
+            <p class="text-secondary small mb-0">
+              <template v-if="isGoalReached">
+                Target terpenuhi dengan selisih lebih <strong class="text-success">{{ formatRupiah(Math.abs(goalDifference)) }}</strong>.
+              </template>
+              <template v-else>
+                Kurang <strong class="text-dark">{{ formatRupiah(goalDifference) }}</strong> lagi menuju target.
+              </template>
+            </p>
+          </div>
+          <div class="d-flex align-items-center gap-3 goal-header-right">
+            <span
+              class="goal-percent fw-bold"
+              :class="isGoalReached ? 'text-success' : 'text-primary'"
+            >
+              {{ goalPercentLabel }}
+            </span>
+            <router-link
+              to="/dashboard/akun"
+              class="btn btn-sm btn-shadcn-outline px-3 goal-action-btn d-inline-flex align-items-center justify-content-center"
+            >
+              <i class="bi bi-pencil me-1" aria-hidden="true"></i> Ubah di Akun
+            </router-link>
+          </div>
+        </div>
+
+        <div class="progress goal-progress mb-3">
+          <div
+            class="progress-bar"
+            :class="isGoalReached ? 'bg-success' : 'bg-primary'"
+            role="progressbar"
+            :style="{ width: goalBarWidth }"
+            :aria-valuenow="Math.round(goalPercentRaw)"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-label="Persentase pencapaian target tabungan"
+          ></div>
+        </div>
+
+        <div class="row g-2 g-sm-3 goal-metrics">
+          <div class="col-12 col-sm-4">
+            <div class="goal-metric-label">Saldo Saat Ini</div>
+            <div class="goal-metric-value" :class="totalKeseluruhan >= 0 ? 'text-dark' : 'text-danger'">
+              {{ formatRupiah(totalKeseluruhan) }}
+            </div>
+          </div>
+          <div class="col-12 col-sm-4">
+            <div class="goal-metric-label">Target Tabungan</div>
+            <div class="goal-metric-value text-dark">{{ formatRupiah(targetTabungan) }}</div>
+          </div>
+          <div class="col-12 col-sm-4">
+            <div class="goal-metric-label">{{ isGoalReached ? 'Kelebihan Target' : 'Sisa Menuju Target' }}</div>
+            <div class="goal-metric-value" :class="isGoalReached ? 'text-success' : 'text-primary'">
+              {{ formatRupiah(Math.abs(goalDifference)) }}
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <div v-if="isLoading" class="text-center py-5 text-secondary">
       <div class="spinner-border spinner-border-sm text-primary mb-2" role="status"></div>
       <p class="small mb-0">Memuat data transaksi...</p>
@@ -244,7 +394,7 @@ onMounted(() => {
       <div class="d-md-none d-flex flex-column gap-2">
         <div class="trx-list">
           <div
-            v-for="item in list"
+            v-for="item in sortedList"
             :key="item.id_transaksi"
             class="trx-row"
           >
@@ -324,7 +474,6 @@ onMounted(() => {
         <table class="table table-shadcn table-hover align-middle mb-0">
           <thead>
             <tr>
-              <th>ID User</th>
               <th>Tanggal</th>
               <th>Keterangan</th>
               <th>Kategori</th>
@@ -334,8 +483,7 @@ onMounted(() => {
             </tr>
           </thead>
           <tbody>
-            <tr v-for="item in list" :key="item.id_transaksi">
-              <td class="text-secondary small">{{ item.id_user || '-' }}</td>
+            <tr v-for="item in sortedList" :key="item.id_transaksi">
               <td class="text-secondary small">{{ item.tanggal || '-' }}</td>
               <td class="fw-semibold text-dark">{{ item.Keterangan }}</td>
               <td><span class="shadcn-badge shadcn-badge-neutral">{{ item.Kategori || '-' }}</span></td>
@@ -373,13 +521,13 @@ onMounted(() => {
           </tbody>
           <tfoot class="table-light fw-bold border-top">
             <tr>
-              <td colspan="4" class="text-end text-secondary small pe-3">Total</td>
+              <td colspan="3" class="text-end text-secondary small pe-3">Total</td>
               <td class="text-success">{{ formatRupiah(totalDebit) }}</td>
               <td class="text-danger">{{ formatRupiah(totalKredit) }}</td>
               <td></td>
             </tr>
             <tr class="border-top">
-              <td colspan="4" class="text-end text-secondary small pe-3">Keseluruhan (Saldo)</td>
+              <td colspan="3" class="text-end text-secondary small pe-3">Keseluruhan (Saldo)</td>
               <td colspan="2" :class="totalKeseluruhan >= 0 ? 'text-success' : 'text-danger'">
                 {{ formatRupiah(totalKeseluruhan) }}
               </td>
@@ -665,11 +813,61 @@ onMounted(() => {
   height: 20px;
 }
 
+.goal-card {
+  background-color: var(--violet-50);
+  border: 1px solid var(--shadcn-border-subtle);
+  border-radius: 0.5rem;
+}
+
+.goal-percent {
+  font-size: 1.5rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.goal-progress {
+  height: 10px;
+  border-radius: 0.375rem;
+  background-color: #ede5fd;
+  overflow: hidden;
+}
+
+.goal-progress .progress-bar {
+  transition: width 0.25s ease;
+}
+
+.goal-metric-label {
+  font-size: 0.75rem;
+  color: #52525b;
+  margin-bottom: 0.15rem;
+}
+
+.goal-metric-value {
+  font-size: 0.95rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  word-break: break-word;
+}
+
+.goal-action-btn {
+  min-height: 44px;
+}
+
 @media (max-width: 575.98px) {
-  .transaksi-add-btn {
+  .transaksi-add-btn,
+  .goal-action-btn {
     width: 100%;
     min-height: 44px;
     font-size: 0.9rem;
+  }
+
+  .goal-header-right {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .goal-header-right .goal-action-btn {
+    width: auto;
   }
 }
 </style>

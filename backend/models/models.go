@@ -35,6 +35,11 @@ type Transaksi struct {
 	KreditDebit float64 `json:"Kredit_Debit"`
 }
 
+type TabunganGoal struct {
+	IDUser         int64   `json:"id_user"`
+	TargetTabungan float64 `json:"target_tabungan"`
+}
+
 type Rencana struct {
 	ID           int64  `json:"id"`
 	IDUser       int64  `json:"id_user"`

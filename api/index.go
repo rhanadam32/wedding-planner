@@ -94,6 +94,7 @@ func buildRouter() http.Handler {
 	mux.HandleFunc("/api/auth/register", requireDB(handlers.HandleRegisterREST))
 	mux.HandleFunc("/api/rencana", requireDB(handlers.HandleRencanaREST))
 	mux.HandleFunc("/api/transaksi", requireDB(handlers.HandleTransaksiREST))
+	mux.HandleFunc("/api/transaksi/goal", requireDB(handlers.HandleTabunganGoalREST))
 	mux.HandleFunc("/api/tamu", requireDB(handlers.HandleTamuREST))
 	mux.HandleFunc("/api/pengantin", requireDB(handlers.HandlePengantinREST))
 

@@ -246,6 +246,11 @@ export interface Transaksi {
     Kredit_Debit: number | string;
 }
 
+export interface TabunganGoal {
+    id_user?: string | number;
+    target_tabungan: number;
+}
+
 export const transaksiService = {
     async getTransaksi(idUser?: string | number): Promise<Transaksi[]> {
         const uid = idUser ?? authService.getUser()?.id_user;
@@ -259,6 +264,33 @@ export const transaksiService = {
             return response.data.data ?? [];
         }
         return [];
+    },
+
+    async getTargetTabungan(idUser?: string | number): Promise<number> {
+        const uid = idUser ?? authService.getUser()?.id_user;
+        const response = await Api.post('', JSON.stringify({
+            action: 'getTargetTabungan',
+            id_user: uid
+        }), {
+            headers: jsonPlainHeaders
+        });
+        if (response.data && response.data.status === 'success') {
+            const val = Number(response.data.data?.target_tabungan ?? 0);
+            return Number.isFinite(val) && val > 0 ? val : 0;
+        }
+        throw new Error(response.data?.message || 'Gagal memuat target tabungan');
+    },
+
+    async saveTargetTabungan(target_tabungan: number, idUser?: string | number) {
+        const uid = idUser ?? authService.getUser()?.id_user;
+        const response = await Api.post('', JSON.stringify({
+            action: 'saveTargetTabungan',
+            id_user: uid,
+            target_tabungan
+        }), {
+            headers: jsonPlainHeaders
+        });
+        return response.data;
     },
 
     async addTransaksi(payload: Omit<Transaksi, 'id_transaksi'>) {
