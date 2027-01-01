@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ref, onMounted, inject } from 'vue';
-import { authService, pengantinService, Pengantin, User } from '../../services/api';
+import { ref, computed, onMounted, inject } from 'vue';
+import { authService, pengantinService, transaksiService, Pengantin, User } from '../../services/api';
 
 const refreshWeddingData = inject<() => Promise<void>>('refreshWeddingData', () => Promise.resolve());
 const user: User = authService.getUser() || { name: 'Pengantin', username: 'admin', id_user: '' };
@@ -9,6 +9,25 @@ const isLoading = ref(true);
 const isSubmitting = ref(false);
 const successMessage = ref('');
 const errorMessage = ref('');
+const targetTabunganInput = ref<number | string>('');
+const targetLoadError = ref('');
+
+const formatRupiah = (value: number | string) => {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return '-';
+  return new Intl.NumberFormat('id-ID', {
+    style: 'currency',
+    currency: 'IDR',
+    maximumFractionDigits: 0
+  }).format(n);
+};
+
+const targetPreview = computed(() => {
+  if (targetTabunganInput.value === '' || targetTabunganInput.value === null) return '';
+  const n = Number(targetTabunganInput.value);
+  if (!Number.isFinite(n) || n <= 0) return '';
+  return formatRupiah(n);
+});
 
 const profil = ref<Pengantin>({
   id: '',
@@ -22,9 +41,17 @@ const profil = ref<Pengantin>({
 const loadProfil = async () => {
   isLoading.value = true;
   errorMessage.value = '';
+  targetLoadError.value = '';
   try {
     const currentIdUser = user?.id_user;
-    const data = await pengantinService.getPengantin(currentIdUser);
+    const [data, goalRes] = await Promise.all([
+      pengantinService.getPengantin(currentIdUser),
+      transaksiService.getTargetTabungan(currentIdUser).catch((err: any) => {
+        console.warn('Gagal memuat target tabungan di akun-index:', err);
+        targetLoadError.value = err?.message || 'Target tabungan belum dapat dimuat dari server.';
+        return null;
+      })
+    ]);
     if (data) {
       profil.value = {
         id: data.id ? String(data.id) : '',
@@ -44,6 +71,7 @@ const loadProfil = async () => {
         Lokasi: ''
       };
     }
+    targetTabunganInput.value = goalRes !== null && goalRes > 0 ? goalRes : '';
   } catch (err: any) {
     console.error('Gagal mengambil data pernikahan:', err);
     errorMessage.value = 'Gagal memuat data dari server. Silakan coba lagi.';
@@ -61,6 +89,13 @@ const handleSimpan = async () => {
     return;
   }
 
+  const rawTarget = targetTabunganInput.value;
+  const parsedTarget = rawTarget === '' || rawTarget === null ? 0 : Number(rawTarget);
+  if (!Number.isFinite(parsedTarget) || parsedTarget < 0) {
+    errorMessage.value = 'Target tabungan harus berupa angka nol atau lebih besar.';
+    return;
+  }
+
   isSubmitting.value = true;
   try {
     if (user?.id_user) {
@@ -68,14 +103,32 @@ const handleSimpan = async () => {
     }
     const res = await pengantinService.savePengantin(profil.value);
     if (res && res.status === 'success') {
-      successMessage.value = res.message || 'Data pernikahan berhasil disimpan!';
       if (res.data?.id) {
         profil.value.id = String(res.data.id);
       }
+
+      let goalSaveErr = '';
+      try {
+        const goalRes = await transaksiService.saveTargetTabungan(parsedTarget, profil.value.id_user);
+        if (goalRes && goalRes.status === 'error') {
+          goalSaveErr = goalRes.message || 'Gagal menyimpan target tabungan.';
+        } else {
+          targetLoadError.value = '';
+        }
+      } catch (goalErr: any) {
+        goalSaveErr = goalErr?.message || 'Gagal menyimpan target tabungan ke server.';
+      }
+
       await refreshWeddingData();
-      setTimeout(() => {
-        successMessage.value = '';
-      }, 4000);
+
+      if (goalSaveErr) {
+        errorMessage.value = `Data pernikahan tersimpan, tetapi target tabungan gagal disimpan: ${goalSaveErr}`;
+      } else {
+        successMessage.value = 'Data pernikahan dan target tabungan berhasil disimpan!';
+        setTimeout(() => {
+          successMessage.value = '';
+        }, 4000);
+      }
     } else {
       errorMessage.value = res?.message || 'Gagal menyimpan data pernikahan.';
     }
@@ -169,6 +222,32 @@ onMounted(() => {
           placeholder="Contoh: Jakarta"
           v-model="profil.Lokasi"
         />
+      </div>
+      <div class="col-12">
+        <label for="akun-target-tabungan" class="form-label small fw-semibold">
+          <i class="bi bi-bullseye me-1 text-primary" aria-hidden="true"></i>Target Tabungan Pernikahan (Rp)
+        </label>
+        <div class="input-group">
+          <span class="input-group-text fw-semibold text-secondary bg-light">Rp</span>
+          <input
+            id="akun-target-tabungan"
+            type="number"
+            class="form-control"
+            placeholder="Contoh: 50000000"
+            min="0"
+            step="any"
+            v-model="targetTabunganInput"
+          />
+        </div>
+        <div v-if="targetLoadError" class="form-text text-danger mt-1">
+          <i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>{{ targetLoadError }}
+        </div>
+        <div v-else-if="targetPreview" class="form-text text-secondary mt-1">
+          Target tersimpan: <strong class="text-dark">{{ targetPreview }}</strong>. Progresnya dapat dipantau di menu Tabungan dan Dashboard. Kosongkan atau isi 0 untuk menonaktifkan target.
+        </div>
+        <div v-else class="form-text text-secondary mt-1">
+          Opsional. Isi nominal target untuk memantau persentase tabungan di menu Tabungan dan Dashboard.
+        </div>
       </div>
       <div class="col-12 d-flex flex-column flex-sm-row justify-content-between align-items-stretch align-items-sm-center gap-2 mt-3 pt-3 border-top account-footer">
         <small class="text-secondary text-center text-sm-start">

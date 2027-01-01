@@ -101,6 +101,7 @@ const totalSaldo = ref(0);
 const totalDebit = ref(0);
 const totalKredit = ref(0);
 const jumlahTransaksi = ref(0);
+const targetTabungan = ref(0);
 
 const rencanaList = ref<RencanaItem[]>([]);
 const jumlahRencana = ref(0);
@@ -179,32 +180,32 @@ const ringkasan = computed(() => [
     nilai: sisaHariLabel.value,
     subtext: sisaHariSubtext.value,
     icon: 'bi bi-calendar2-heart-fill',
-    badgeClass: 'shadcn-badge-primary',
-    bg: 'card-bg-primary'
+    badgeClass: 'shadcn-badge-primary'
   },
   {
     label: 'Progress',
     nilai: progresRencana.value,
     subtext: progresSubtext.value,
     icon: 'bi bi-check2-circle',
-    badgeClass: 'shadcn-badge-success',
-    bg: 'card-bg-success'
+    badgeClass: 'shadcn-badge-success'
   },
   {
     label: 'Tabungan',
     nilai: isLoadingTransaksi.value ? 'Memuat...' : formatRupiah(totalSaldo.value),
-    subtext: isLoadingTransaksi.value ? 'Mengambil ringkasan' : `Debit ${formatRupiah(totalDebit.value)} | Kredit ${formatRupiah(totalKredit.value)}`,
+    subtext: isLoadingTransaksi.value
+      ? 'Mengambil ringkasan'
+      : targetTabungan.value > 0
+        ? `${formatPersenTabungan(totalSaldo.value, targetTabungan.value)} dari target ${formatRupiah(targetTabungan.value)}`
+        : `Debit ${formatRupiah(totalDebit.value)} | Kredit ${formatRupiah(totalKredit.value)}`,
     icon: 'bi bi-wallet2',
-    badgeClass: 'shadcn-badge-warning',
-    bg: 'card-bg-warning'
+    badgeClass: 'shadcn-badge-warning'
   },
   {
     label: 'Tamu',
     nilai: isLoadingTamu.value ? 'Memuat...' : `${jumlahTamu.value} Orang`,
     subtext: isLoadingTamu.value ? 'Mengambil data RSVP' : `${jumlahTamuHadir.value} sudah konfirmasi hadir`,
     icon: 'bi bi-people-fill',
-    badgeClass: 'shadcn-badge-info',
-    bg: 'card-bg-info'
+    badgeClass: 'shadcn-badge-info'
   }
 ]);
 
@@ -220,6 +221,32 @@ const formatRupiah = (value: number | string) => {
   }).format(n);
 };
 
+const formatPersenTabungan = (saldo: number, target: number) => {
+  if (target <= 0 || saldo <= 0) return '0%';
+  const pct = (saldo / target) * 100;
+  if (pct >= 100) return `${Math.round(pct)}%`;
+  return pct < 10 ? `${Number(pct.toFixed(1))}%` : `${Math.round(pct)}%`;
+};
+
+const tabunganPercentRaw = computed(() => {
+  if (targetTabungan.value <= 0) return 0;
+  return Math.max(0, (totalSaldo.value / targetTabungan.value) * 100);
+});
+
+const tabunganBarWidth = computed(() => `${Math.min(100, tabunganPercentRaw.value)}%`);
+const tabunganPercentLabel = computed(() => formatPersenTabungan(totalSaldo.value, targetTabungan.value));
+const isTabunganGoalReached = computed(() => targetTabungan.value > 0 && totalSaldo.value >= targetTabungan.value);
+
+const sortTransaksiTerbaru = (items: Transaksi[]) =>
+  [...items].sort((a, b) => {
+    const tglA = (a.tanggal || '').trim();
+    const tglB = (b.tanggal || '').trim();
+    if (tglA && !tglB) return -1;
+    if (!tglA && tglB) return 1;
+    if (tglA !== tglB) return tglB.localeCompare(tglA);
+    return Number(b.id_transaksi || 0) - Number(a.id_transaksi || 0);
+  });
+
 const normKonfirmasi = (v: unknown): string => String(v ?? '').trim().toLowerCase();
 const normStatus = (v: unknown): string => String(v ?? '').trim().toLowerCase();
 
@@ -228,9 +255,16 @@ const fetchTransaksi = async () => {
   errorTransaksi.value = '';
   try {
     const uid = getActiveUid();
-    const data = await transaksiService.getTransaksi(uid);
+    const [data, goal] = await Promise.all([
+      transaksiService.getTransaksi(uid),
+      transaksiService.getTargetTabungan(uid).catch((err) => {
+        console.warn('Gagal memuat target tabungan di dash-index:', err);
+        return 0;
+      })
+    ]);
     const mine = filterOwned((Array.isArray(data) ? data : []) as unknown as Record<string, unknown>[]) as unknown as Transaksi[];
-    transaksiTerakhir.value = [...mine].slice(-4).reverse();
+    transaksiTerakhir.value = sortTransaksiTerbaru(mine).slice(0, 4);
+    targetTabungan.value = goal;
     totalDebit.value = mine.reduce((sum, item) => {
       const v = Number(item.Kredit_Debit) || 0;
       return sum + (v > 0 ? v : 0);
@@ -325,7 +359,7 @@ onMounted(async () => {
 
     <section class="row g-2 g-sm-3 stat-grid" aria-label="Ringkasan Statistik">
       <div v-for="(item, idx) in ringkasan" :key="idx" class="col-6 col-xl-3">
-        <div :class="item.bg" class="shadcn-card p-3 p-sm-4 h-100 stat-card ">
+        <div class="shadcn-card p-3 p-sm-4 h-100 stat-card">
           <div class="d-flex align-items-start justify-content-between mb-2 gap-2">
             <div class="overflow-hidden flex-grow-1" style="min-width: 0;">
               <small class="text-secondary d-block fw-semibold text-truncate stat-label">{{ item.label }}</small>
@@ -408,6 +442,7 @@ onMounted(async () => {
                 class="progress-bar bg-primary"
                 role="progressbar"
                 :style="{ width: progresRencana }"
+                aria-valuemin="0"
                 :aria-valuenow="jumlahSelesai"
                 :aria-valuemax="jumlahRencana"
                 aria-label="Persentase selesai checklist"
@@ -485,18 +520,56 @@ onMounted(async () => {
             </div>
           </div>
 
-          <div v-if="!isLoadingTransaksi && jumlahTransaksi > 0" class="mt-auto pt-3 border-top">
-            <div class="d-flex justify-content-between align-items-center mb-1">
-              <small class="text-secondary">Total Debit</small>
-              <span class="fw-semibold text-success small">{{ formatRupiah(totalDebit) }}</span>
+          <div v-if="!isLoadingTransaksi && (jumlahTransaksi > 0 || targetTabungan > 0)" class="mt-auto pt-3 border-top">
+            <template v-if="jumlahTransaksi > 0">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <small class="text-secondary">Total Debit</small>
+                <span class="fw-semibold text-success small">{{ formatRupiah(totalDebit) }}</span>
+              </div>
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <small class="text-secondary">Total Kredit</small>
+                <span class="fw-semibold text-danger small">{{ formatRupiah(totalKredit) }}</span>
+              </div>
+              <div class="d-flex justify-content-between align-items-center pt-2 border-top mt-1">
+                <small class="fw-bold text-dark">Saldo</small>
+                <span class="fw-bold" :class="totalSaldo >= 0 ? 'text-success' : 'text-danger'">{{ formatRupiah(totalSaldo) }}</span>
+              </div>
+            </template>
+
+            <div v-if="targetTabungan > 0" :class="jumlahTransaksi > 0 ? 'pt-3 mt-2 border-top' : ''">
+              <div class="d-flex justify-content-between align-items-center small mb-1 gap-2">
+                <span class="text-secondary d-inline-flex align-items-center gap-1 flex-wrap">
+                  <span>Target Tabungan</span>
+                  <span v-if="isTabunganGoalReached" class="shadcn-badge shadcn-badge-success dash-goal-badge">Tercapai</span>
+                </span>
+                <span
+                  class="fw-semibold dash-goal-percent"
+                  :class="isTabunganGoalReached ? 'text-success' : 'text-primary'"
+                >{{ tabunganPercentLabel }}</span>
+              </div>
+              <div class="progress" style="height: 8px; border-radius: 4px; background-color: #ede5fd;">
+                <div
+                  class="progress-bar"
+                  :class="isTabunganGoalReached ? 'bg-success' : 'bg-primary'"
+                  role="progressbar"
+                  :style="{ width: tabunganBarWidth }"
+                  aria-valuemin="0"
+                  :aria-valuenow="Math.round(tabunganPercentRaw)"
+                  aria-valuemax="100"
+                  aria-label="Persentase pencapaian target tabungan"
+                ></div>
+              </div>
+              <div class="d-flex justify-content-between align-items-center mt-1 gap-2">
+                <small class="text-secondary dash-goal-caption">
+                  {{ formatRupiah(totalSaldo) }} / {{ formatRupiah(targetTabungan) }}
+                </small>
+                <router-link to="/dashboard/akun" class="small fw-semibold flex-shrink-0">Ubah</router-link>
+              </div>
             </div>
-            <div class="d-flex justify-content-between align-items-center mb-1">
-              <small class="text-secondary">Total Kredit</small>
-              <span class="fw-semibold text-danger small">{{ formatRupiah(totalKredit) }}</span>
-            </div>
-            <div class="d-flex justify-content-between align-items-center pt-2 border-top mt-1">
-              <small class="fw-bold text-dark">Saldo</small>
-              <span class="fw-bold" :class="totalSaldo >= 0 ? 'text-success' : 'text-danger'">{{ formatRupiah(totalSaldo) }}</span>
+            <div v-else-if="jumlahTransaksi > 0" class="pt-2 mt-2 border-top">
+              <small class="text-secondary">
+                Target tabungan belum diatur. <router-link to="/dashboard/akun" class="fw-semibold">Atur di Akun</router-link>
+              </small>
             </div>
           </div>
         </div>
@@ -618,6 +691,21 @@ onMounted(async () => {
 .dash-trx-badge {
   font-size: 0.65rem;
   padding: 0.15rem 0.45rem;
+}
+
+.dash-goal-badge {
+  font-size: 0.65rem;
+  padding: 0.1rem 0.4rem;
+}
+
+.dash-goal-percent,
+.dash-goal-caption {
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-goal-caption {
+  font-size: 0.72rem;
+  word-break: break-word;
 }
 
 @media (max-width: 575.98px) {

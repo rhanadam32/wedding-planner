@@ -140,6 +140,11 @@ func AutoMigrate(db *sql.DB) error {
 			status VARCHAR(50) DEFAULT 'pending',
 			created_at TIMESTAMPTZ DEFAULT NOW()
 		);`,
+		`CREATE TABLE IF NOT EXISTS tabungan_goal (
+			id_user BIGINT PRIMARY KEY REFERENCES users(id_user) ON DELETE CASCADE,
+			target_tabungan NUMERIC(15, 2) NOT NULL DEFAULT 0,
+			updated_at TIMESTAMPTZ DEFAULT NOW()
+		);`,
 		`CREATE INDEX IF NOT EXISTS idx_pengantin_user ON pengantin(id_user);`,
 		`CREATE INDEX IF NOT EXISTS idx_tamu_user ON tamu(id_user);`,
 		`CREATE INDEX IF NOT EXISTS idx_transaksi_user ON transaksi(id_user);`,

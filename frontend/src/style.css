@@ -258,26 +258,6 @@ textarea:focus-visible,
   border: 1px solid transparent;
 }
 
-.card-bg-primary {
-  background-color: #e7d9ff;
-  color: #f3effe;
-}
-
-.card-bg-success {
-  background-color: #d7ffec;
-  color: #f3effe;
-}
-
-.card-bg-warning {
-  background-color: #fff5cc6e;
-  color: #f3effe;
-}
-
-.card-bg-info {
-  background-color: #85ceff40;
-  color: #f3effe;
-}
-
 .shadcn-badge-primary {
   background-color: #f3effe;
   color: #5b21b6;

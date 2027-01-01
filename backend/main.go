@@ -91,6 +91,7 @@ func main() {
 	mux.HandleFunc("/api/auth/register", handlers.HandleRegisterREST)
 	mux.HandleFunc("/api/rencana", handlers.HandleRencanaREST)
 	mux.HandleFunc("/api/transaksi", handlers.HandleTransaksiREST)
+	mux.HandleFunc("/api/transaksi/goal", handlers.HandleTabunganGoalREST)
 	mux.HandleFunc("/api/tamu", handlers.HandleTamuREST)
 	mux.HandleFunc("/api/pengantin", handlers.HandlePengantinREST)
 
